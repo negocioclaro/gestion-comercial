@@ -155,8 +155,8 @@ td.box{height:26px;border:1px solid #999!important;min-width:90px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* ============ CONEXIÓN: pega aquí los 2 datos de tu proyecto de Supabase ============ */
-const SB_URL='https://vdoeyqpoqhqgtyxogyiz.supabase.co';          // ej. https://abcdxyz.supabase.co
-const SB_KEY='sb_publishable_P9HtSr0trFvItuDj6sbk0w_ckFdcp0g';    // la clave 'publishable' (o 'anon'). NUNCA la 'secret' ni la 'service_role'
+const SB_URL='PEGA_AQUI_TU_PROJECT_URL';          // ej. https://abcdxyz.supabase.co
+const SB_KEY='PEGA_AQUI_TU_CLAVE_PUBLISHABLE';    // la clave 'publishable' (o 'anon'). NUNCA la 'secret' ni la 'service_role'
 /* ============ BASE ============ */
 /** Nombre comercial del sistema: cámbialo aquí y se actualiza en toda la app. */
 const APP_NOMBRE='NegocioClaro';
@@ -714,7 +714,36 @@ async function guardarDoc(K){
   const cod=v&&r.serie?r.serie+'-'+pad(r.correlativo,8):r.doc_interno;
   toast((v?'Venta ':'Compra ')+cod+' registrada: '+fm(r.total));
   await refresh();initDoc(K);loadDocs(K);
+  if(v&&r.estado_sunat==='PENDIENTE'){toast('Enviando '+cod+' a SUNAT…');FE.emitir(r.id,cod).then(()=>loadDocs('V'))}
 }
+const FE={
+  async call(accion,extra){
+    const {data:{session}}=await sb.auth.getSession();if(!session)throw new Error('Sesión vencida. Vuelve a ingresar.');
+    const r=await fetch(SB_URL.trim().replace(/\/$/,'')+'/functions/v1/cpe',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':SB_KEY.trim()},body:JSON.stringify({accion,...extra})});
+    let j;try{j=await r.json()}catch(e){j={error:'Respuesta inválida del servidor ('+r.status+').'}}
+    if(j.error&&!j.estado)throw new Error(j.error);return j;
+  },
+  async emitir(id,cod){
+    try{
+      const j=await FE.call('emitir',{venta_id:id});
+      if(j.ok)toast(cod+' aceptado por SUNAT'+(j.estado==='ACEPTADO_OBS'?' (con observaciones)':'')+'.');
+      else toast(cod+': '+(j.estado==='RECHAZADO'?'SUNAT lo rechazó. ':j.estado==='ENVIADO'?'':'No se pudo enviar. ')+(j.mensaje||''),true);
+    }catch(e){toast(cod+': '+e.message,true)}
+  },
+  async archivo(id,tipo){
+    try{const j=await FE.call('archivo',{venta_id:id,tipo});window.open(j.url,'_blank')}catch(e){toast(e.message,true)}
+  },
+  box(d){
+    const e=d.ESTADO_SUNAT;if(!e||e==='NO_APLICA')return '';
+    const cod=d.SERIE_NUM||d.ID_VENTA;
+    const bad=e==='PENDIENTE'||e==='ERROR';
+    return `<div style="margin:6px 0;padding:8px;border:1px solid var(--line,#ddd);border-radius:8px"><b>SUNAT:</b> ${esc(e)}${d.SUNAT_COD?' · cód. '+esc(d.SUNAT_COD):''}${d.SUNAT_MSG?'<br><small>'+esc(d.SUNAT_MSG)+'</small>':''}<br>`
+      +(bad&&d.ESTADO!=='ANULADA'?`<button onclick="event.stopPropagation();FE.reenviar('${d.ID}','${esc(cod)}')">${e==='ERROR'?'Reintentar envío':'Enviar a SUNAT'}</button> `:'')
+      +(d.TIENE_XML?`<button onclick="event.stopPropagation();FE.archivo('${d.ID}','xml')">Descargar XML</button> `:'')
+      +(d.TIENE_CDR?`<button onclick="event.stopPropagation();FE.archivo('${d.ID}','cdr')">Descargar CDR</button>`:'')+`</div>`;
+  },
+  async reenviar(id,cod){toast('Enviando '+cod+' a SUNAT…');await FE.emitir(id,cod);loadDocs('V')}
+};
 async function loadDocs(K){
   const v=K==='V',p=v?'v':'c',idc=v?'ID_VENTA':'ID_COMPRA';
   const r=await api(v?'reporteVentas':'reporteCompras',{desde:$('#'+p+'Desde').value,hasta:$('#'+p+'Hasta').value,comp:$('#'+p+'Filt').value,anuladas:true});
@@ -724,7 +753,7 @@ async function loadDocs(K){
   r.docs.forEach(d=>{
     const an=d.ESTADO==='ANULADA';
     h+=`<tr class="${an?'anul':''}" style="cursor:pointer" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'':'none'"><td>${fd(d.FECHA)}</td><td>${d[idc]}</td><td>${esc(d.TERCERO)}</td>${v?`<td>${esc(d.VENDEDOR)}</td>`:''}<td>${compBadge(d)}</td>${v?`<td>${esc(pagoTxt(d))}</td>`:''}${ig?`<td class="num">${fm(d.SUBTOTAL)}</td><td class="num">${fm(d.IGV)}</td>`:''}<td class="num">${fm(d.TOTAL)}</td>${vc?`<td class="num">${fm(d.UTILIDAD)}</td>`:''}<td>${an?'<span class="badge b-an">ANULADA</span>':`<button class="dan" onclick="event.stopPropagation();anular('${K}','${d.ID}','${d[idc]}')">Anular</button>`}</td></tr>
-    <tr class="det" style="display:none"><td colspan="${cols}">${an?'<b>Motivo anulación:</b> '+esc(d.MOTIVO_ANUL)+'<br>':''}${d.DOC_AFECTADO?'<b>Documento afectado:</b> '+esc(d.DOC_AFECTADO)+'<br>':''}${d.OBS?'<b>Obs:</b> '+esc(d.OBS)+'<br>':''}<small class="muted">Registrado por ${esc(d.USUARIO)} · ${fd(d.FECHA_REG)}</small><table class="t"><tbody>${d.items.map(i=>`<tr><td>${esc(i.CODIGO)} · ${esc(i.PRODUCTO)}</td><td>${i.LOTE?esc(i.LOTE)+(i.FECHA_VENC?' · vence '+fd(i.FECHA_VENC):''):''}</td><td class="num">${fq(i.CANTIDAD)} ${esc(i.UNIDAD)}</td><td class="num">${fm(v?i.PRECIO_UNIT:i.COSTO_UNIT)}</td><td class="num">${fm(i.SUBTOTAL)}</td></tr>`).join('')}</tbody></table></td></tr>`;
+    <tr class="det" style="display:none"><td colspan="${cols}">${an?'<b>Motivo anulación:</b> '+esc(d.MOTIVO_ANUL)+'<br>':''}${d.DOC_AFECTADO?'<b>Documento afectado:</b> '+esc(d.DOC_AFECTADO)+'<br>':''}${d.OBS?'<b>Obs:</b> '+esc(d.OBS)+'<br>':''}${v?FE.box(d):''}<small class="muted">Registrado por ${esc(d.USUARIO)} · ${fd(d.FECHA_REG)}</small><table class="t"><tbody>${d.items.map(i=>`<tr><td>${esc(i.CODIGO)} · ${esc(i.PRODUCTO)}</td><td>${i.LOTE?esc(i.LOTE)+(i.FECHA_VENC?' · vence '+fd(i.FECHA_VENC):''):''}</td><td class="num">${fq(i.CANTIDAD)} ${esc(i.UNIDAD)}</td><td class="num">${fm(v?i.PRECIO_UNIT:i.COSTO_UNIT)}</td><td class="num">${fm(i.SUBTOTAL)}</td></tr>`).join('')}</tbody></table></td></tr>`;
   });
   h+=`</tbody><tfoot><tr><td colspan="${cols-1-(vc?1:0)-(ig?2:0)}">Total sin anuladas: ${s.n} docs · Con comprobante ${fm(s.con.total)} · Sin comprobante ${fm(s.sin.total)}</td>${ig?`<td class="num">${fm(s.base)}</td><td class="num">${fm(s.igv)}</td>`:''}<td class="num">${fm(s.total)}</td>${vc?`<td class="num">${fm(s.utilidad)}</td>`:''}<td></td></tr></tfoot></table>`;
   $('#'+p+'Lista').innerHTML=r.docs.length?h:'<span class="muted">Sin resultados.</span>';
