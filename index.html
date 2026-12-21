@@ -239,9 +239,10 @@ const API={
   guardarConteo:(id,c)=>rpc('guardar_conteo',{p_toma:id,p_conteos:c}),
   cerrarToma:(id,ap)=>rpc('cerrar_toma',{p_toma:id,p_aplicar:!!ap}),
   guardarConfig:async o=>{
-    const m={nombre:o.EMPRESA_NOMBRE,ruc:o.EMPRESA_RUC,direccion:o.EMPRESA_DIRECCION,telefono:o.EMPRESA_TELEFONO,moneda:(o.MONEDA||'S/').trim()||'S/',regimen:o.REGIMEN,
+    const m={nombre:o.EMPRESA_NOMBRE,ruc:o.EMPRESA_RUC,direccion:o.EMPRESA_DIRECCION,telefono:o.EMPRESA_TELEFONO,nombre_comercial:(o.EMPRESA_COMERCIAL||'').trim(),ubigeo:(o.EMPRESA_UBIGEO||'').trim(),departamento:(o.EMPRESA_DEPARTAMENTO||'').trim().toUpperCase(),provincia:(o.EMPRESA_PROVINCIA||'').trim().toUpperCase(),distrito:(o.EMPRESA_DISTRITO||'').trim().toUpperCase(),moneda:(o.MONEDA||'S/').trim()||'S/',regimen:o.REGIMEN,
       stock_negativo:o.STOCK_NEGATIVO==='SI',alerta_venc_dias:Math.max(0,parseInt(o.ALERTA_VENC_DIAS,10)||0),dias_atencion_mes:Math.min(31,Math.max(1,parseInt(o.DIAS_ATENCION_MES,10)||30))};
     if(!m.nombre)throw new Error('El nombre de la empresa es obligatorio.');
+    if(m.ubigeo&&!/^\d{6}$/.test(m.ubigeo))throw new Error('El UBIGEO debe tener 6 dígitos (ej. 150101 = Lima, Lima, Lima).');
     if(m.ruc&&!/^\d{11}$/.test(m.ruc))throw new Error('El RUC debe tener 11 dígitos (o déjalo vacío).');
     if(o.LIMITE_RUS_MENSUAL!==undefined)m.limite_rus_mensual=Number(o.LIMITE_RUS_MENSUAL)||0;
     if(o.IGV_TASA!==undefined){const t=Number(o.IGV_TASA);if(!(t>=0&&t<=30))throw new Error('La tasa de IGV no es válida.');m.igv_tasa=t;m.precios_incluyen_igv=o.PRECIOS_INCLUYEN_IGV!=='NO';m.costos_incluyen_igv=o.COSTOS_INCLUYEN_IGV!=='NO'}
@@ -1157,7 +1158,7 @@ function renderCfg(){
 }
 function cfgEmp(){
   const c=S.cfg;
-  $('#cfgBody').innerHTML=`<div class="card"><h3>Datos de la empresa</h3><p class="muted">Salen en la cabecera de todos los reportes.</p><div class="grid"><label class="w2">Nombre / razón social<input id="gN" value="${esc(c.EMPRESA_NOMBRE)}"></label><label>RUC<input id="gR" maxlength="11" value="${esc(c.EMPRESA_RUC)}"></label><label class="w2">Dirección<input id="gD" value="${esc(c.EMPRESA_DIRECCION)}"></label><label>Teléfono<input id="gT" value="${esc(c.EMPRESA_TELEFONO)}"></label><label>Símbolo de moneda<input id="gM" value="${esc(c.MONEDA)}"></label></div></div>
+  $('#cfgBody').innerHTML=`<div class="card"><h3>Datos de la empresa</h3><p class="muted">Salen en la cabecera de los reportes. Para facturación electrónica son obligatorios: RUC, dirección fiscal y UBIGEO (código INEI de tu distrito, 6 dígitos).</p><div class="grid"><label class="w2">Nombre / razón social<input id="gN" value="${esc(c.EMPRESA_NOMBRE)}"></label><label>RUC<input id="gR" maxlength="11" value="${esc(c.EMPRESA_RUC)}"></label><label class="w2">Dirección<input id="gD" value="${esc(c.EMPRESA_DIRECCION)}"></label><label>Teléfono<input id="gT" value="${esc(c.EMPRESA_TELEFONO)}"></label><label class="w2">Nombre comercial (opcional)<input id="gNC" value="${esc(c.EMPRESA_COMERCIAL||'')}"></label><label>UBIGEO (6 dígitos)<input id="gUB" maxlength="6" inputmode="numeric" placeholder="150101" value="${esc(c.EMPRESA_UBIGEO||'')}"></label><label>Departamento<input id="gDP" value="${esc(c.EMPRESA_DEPARTAMENTO||'')}"></label><label>Provincia<input id="gPV" value="${esc(c.EMPRESA_PROVINCIA||'')}"></label><label>Distrito<input id="gDS" value="${esc(c.EMPRESA_DISTRITO||'')}"></label><label>Símbolo de moneda<input id="gM" value="${esc(c.MONEDA)}"></label></div></div>
   <div class="card"><h3>Régimen tributario e IGV</h3><div class="grid"><label>Régimen<select id="gG" onchange="cfgReg()">${opts(['RUS','RER','MYPE TRIBUTARIO','REGIMEN GENERAL'],c.REGIMEN)}</select></label>
   <label class="g-igv">Tasa de IGV (%)<input type="number" step="0.01" id="gI" value="${esc(c.IGV_TASA)}"></label>
   <label class="g-igv">Los precios de venta ya incluyen IGV<select id="gPI"><option ${c.PRECIOS_INCLUYEN_IGV!=='NO'?'selected':''}>SI</option><option ${c.PRECIOS_INCLUYEN_IGV==='NO'?'selected':''}>NO</option></select></label>
@@ -1173,7 +1174,7 @@ function cfgReg(){
   $('#gHelp').textContent=r?'En el RUS no se discrimina IGV: el total de la venta es el precio. Se muestra el control del tope mensual en el Resumen.':'Con este régimen el sistema calcula el IGV en ventas y compras con la tasa indicada (18% general, 10.5% u otra). El costo del inventario se valoriza SIN IGV cuando la compra tiene comprobante.';
 }
 async function guardarCfg(){
-  const reg=$('#gG').value,o={EMPRESA_NOMBRE:$('#gN').value.trim().toUpperCase(),EMPRESA_RUC:$('#gR').value.trim(),EMPRESA_DIRECCION:$('#gD').value,EMPRESA_TELEFONO:$('#gT').value,MONEDA:$('#gM').value,REGIMEN:reg,STOCK_NEGATIVO:$('#gS').value,ALERTA_VENC_DIAS:$('#gA').value,DIAS_ATENCION_MES:$('#gDM').value};
+  const reg=$('#gG').value,o={EMPRESA_NOMBRE:$('#gN').value.trim().toUpperCase(),EMPRESA_RUC:$('#gR').value.trim(),EMPRESA_DIRECCION:$('#gD').value,EMPRESA_TELEFONO:$('#gT').value,EMPRESA_COMERCIAL:$('#gNC').value,EMPRESA_UBIGEO:$('#gUB').value,EMPRESA_DEPARTAMENTO:$('#gDP').value,EMPRESA_PROVINCIA:$('#gPV').value,EMPRESA_DISTRITO:$('#gDS').value,MONEDA:$('#gM').value,REGIMEN:reg,STOCK_NEGATIVO:$('#gS').value,ALERTA_VENC_DIAS:$('#gA').value,DIAS_ATENCION_MES:$('#gDM').value};
   if(reg==='RUS')o.LIMITE_RUS_MENSUAL=$('#gL').value;else{o.IGV_TASA=$('#gI').value;o.PRECIOS_INCLUYEN_IGV=$('#gPI').value;o.COSTOS_INCLUYEN_IGV=$('#gCI').value}
   S.cfg=await api('guardarConfig',o);paintHeader();initDoc('V');initDoc('C');toast('Configuración guardada.');
 }
