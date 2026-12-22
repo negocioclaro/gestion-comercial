@@ -100,6 +100,54 @@ td.box{height:26px;border:1px solid #999!important;min-width:90px}
  #repOut{position:absolute;left:0;top:0;width:100%;border:0;margin:0;padding:0}
  @page{margin:10mm;size:landscape}
 }
+@media screen{
+:root{--navy:#2e1f7a;--teal:#7c3aed;--bg:#f4f2ff;--line:#e2defa;--mut:#6b6894;--txt:#1e1b3a;--grn:#059669;--amb:#d97706;--red:#e11d48;--pink:#ec4899;--sky:#0ea5e9}
+body{background:radial-gradient(1100px 480px at 8% -8%,#e6defe 0,transparent 60%),radial-gradient(900px 420px at 100% 0,#ffe3f2 0,transparent 55%),#f4f2ff;background-attachment:fixed}
+header#top{background:linear-gradient(100deg,#3b1fa8,#6d28d9 55%,#c026d3);box-shadow:0 4px 18px rgba(76,29,149,.35)}
+header#top button{border-color:rgba(255,255,255,.55);border-radius:8px}header#top button:hover{background:rgba(255,255,255,.2)}
+nav#nav{box-shadow:0 2px 10px rgba(60,40,140,.08)}
+nav#nav button{transition:.15s}nav#nav button:hover{color:var(--teal);background:#f5f0ff}
+nav#nav button.on{color:var(--teal);border-bottom-color:var(--pink)}
+.card{border-radius:14px;box-shadow:0 2px 14px rgba(76,29,149,.07)}
+.card h3{color:var(--navy)}
+button{border-radius:8px;transition:.15s}button:hover{border-color:#c4b5fd}
+button.pri{background:linear-gradient(135deg,#7c3aed,#c026d3);border:0;color:#fff;box-shadow:0 3px 10px rgba(124,58,237,.35)}button.pri:hover{filter:brightness(1.08)}
+button.xl{background:linear-gradient(135deg,#059669,#10b981);border:0;box-shadow:0 3px 10px rgba(5,150,105,.3)}
+input:focus,select:focus,textarea:focus{outline:2px solid #c4b5fd;border-color:#7c3aed}
+table.t th{background:linear-gradient(#f3efff,#ebe5ff);color:var(--navy)}
+table.t tbody tr:hover td{background:#faf8ff}
+.help{background:#f3efff;border-left-color:#7c3aed}
+.badge{letter-spacing:.2px}
+.b-si{background:#d1fae5;color:#047857}.b-no{background:#fef3c7;color:#b45309}.b-bajo{background:#ffe4e6;color:#be123c}.b-an{background:#e5e7eb;color:#4b5563}.b-nc{background:#f3e8ff;color:#7e22ce}
+.sub button.on{background:linear-gradient(135deg,#4f46e5,#7c3aed);border-color:transparent}
+#login{background:linear-gradient(135deg,#3b1fa8,#7c3aed 55%,#ec4899)}
+#login .box{border-radius:18px;box-shadow:0 20px 60px rgba(30,10,90,.45)}
+.bar>div{background:linear-gradient(90deg,#7c3aed,#ec4899)}.bar.warn>div{background:linear-gradient(90deg,#f59e0b,#fbbf24)}.bar.over>div{background:linear-gradient(90deg,#e11d48,#fb7185)}
+/* resumen */
+#v-dash .hero{flex:0 0 auto;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:stretch;background:linear-gradient(120deg,#4f46e5,#7c3aed 50%,#d946ef);color:#fff;border-radius:18px;padding:16px 20px;margin-bottom:12px;box-shadow:0 8px 26px rgba(109,40,217,.35)}
+#v-dash .hero h2{margin:0;font-size:22px}#v-dash .hero p{margin:3px 0 0;opacity:.9}
+#v-dash .hs{display:flex;gap:10px;flex-wrap:wrap}
+#v-dash .hs>div{background:rgba(255,255,255,.17);border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:8px 14px;min-width:150px;backdrop-filter:blur(4px)}
+#v-dash .hs small{display:block;opacity:.85;font-size:12px}#v-dash .hs b{font-size:21px;display:block}
+#v-dash .hs .bar{background:rgba(255,255,255,.3);margin:4px 0 0}#v-dash .hs .bar>div{background:#fff}#v-dash .hs i{font-style:normal;font-size:11px;opacity:.9}
+#v-dash .kpi{position:relative;overflow:hidden;border:0;color:#fff;border-radius:14px;padding:11px 14px;box-shadow:0 5px 16px rgba(60,40,140,.16);transition:transform .15s,box-shadow .15s}
+#v-dash .kpi.lnk:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(60,40,140,.28);border:0}
+#v-dash .kpi small{color:rgba(255,255,255,.9);font-weight:600}#v-dash .kpi b{color:#fff;font-size:22px}#v-dash .kpi i{color:rgba(255,255,255,.88)}
+#v-dash .kpi .ic{position:absolute;right:10px;top:6px;font-size:34px;opacity:.28;pointer-events:none}
+#v-dash .kpi .bar{background:rgba(255,255,255,.3)}#v-dash .kpi .bar>div{background:#fff}
+.k-ind{background:linear-gradient(135deg,#4f46e5,#818cf8)}.k-emer{background:linear-gradient(135deg,#059669,#34d399)}.k-sky{background:linear-gradient(135deg,#0284c7,#38bdf8)}
+.k-amb{background:linear-gradient(135deg,#d97706,#fbbf24)}.k-org{background:linear-gradient(135deg,#ea580c,#fb923c)}.k-red{background:linear-gradient(135deg,#e11d48,#fb7185)}
+.k-pink{background:linear-gradient(135deg,#c026d3,#f472b6)}.k-teal{background:linear-gradient(135deg,#0d9488,#2dd4bf)}.k-vio{background:linear-gradient(135deg,#7c3aed,#a78bfa)}
+#v-dash .cardc{border-radius:16px}
+.kpi{border-left:4px solid var(--teal)}
+/* documentos */
+.itemsbox{max-height:310px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+.itemsbox table.t thead th{position:sticky;top:0;z-index:2}
+.npbar{margin-top:6px;text-align:right;font-size:11px}.npbar a{color:#a5a1c4;cursor:pointer;text-decoration:none}.npbar a:hover{color:var(--teal);text-decoration:underline}
+.npban{background:linear-gradient(90deg,#fff7ed,#ffedd5);border:1px dashed #fb923c;border-radius:10px;padding:8px 12px;margin-bottom:10px;color:#9a3412;font-size:13px}
+.npban a{cursor:pointer;color:#c2410c;font-weight:700;margin-left:8px}
+}
+
 #bloq{position:fixed;inset:0;background:rgba(15,30,50,.92);z-index:9999;display:none;align-items:center;justify-content:center;padding:16px}
 #bloq .box{background:#fff;border-radius:14px;max-width:460px;width:100%;padding:22px}
 #bloq h2{margin:0 0 10px;color:var(--red)}
@@ -363,7 +411,7 @@ async function iniciar(session){
   if(S.iniciando||!session)return;S.iniciando=true;
   try{
     S.email=session.user.email||'';
-    S.hoy=ymd(new Date());
+    S.hoy=ymd(new Date());{const bq=$('#bloq');if(bq)bq.style.display='none'}
     let lic=await rpc('mi_licencia');S.sa=!!lic.es_superadmin;
     if(lic.estado==='SIN_EMPRESA'){try{await rpc('aceptar_invitacion')}catch(_){}lic=await rpc('mi_licencia');S.sa=!!lic.es_superadmin}
     S.lic=lic;
@@ -606,31 +654,32 @@ function findProd(t){
 }
 const dnom=a=>S.terceros.filter(t=>t.TIPO===a&&t.ESTADO!=='INACTIVO');
 const ctrl=p=>p&&(p.CONTROLA_LOTE==='SI'||p.CONTROLA_VENCIMIENTO==='SI');
-const compBadge=x=>x.CON_COMPROBANTE==='SI'?`<span class="badge ${/CREDITO/.test(x.TIPO_COMP)?'b-nc':'b-si'}">${/CREDITO|DEBITO/.test(x.TIPO_COMP)?x.TIPO_COMP.replace('NOTA DE ','N.'):'CON'}</span> ${esc(x.TIPO_COMP)} ${esc(x.SERIE_NUM)}${x.ESTADO_SUNAT&&x.ESTADO_SUNAT!=='NO_APLICA'?' <span class="badge b-no">'+esc(x.ESTADO_SUNAT)+'</span>':''}`:'<span class="badge b-no">SIN COMPROBANTE</span>';
+const compBadge=x=>x.CON_COMPROBANTE==='SI'?`<span class="badge ${/CREDITO/.test(x.TIPO_COMP)?'b-nc':'b-si'}">${/CREDITO|DEBITO/.test(x.TIPO_COMP)?x.TIPO_COMP.replace('NOTA DE ','N.'):'CON'}</span> ${esc(x.TIPO_COMP)} ${esc(x.SERIE_NUM)}${x.ESTADO_SUNAT&&x.ESTADO_SUNAT!=='NO_APLICA'?' <span class="badge b-no">'+esc(x.ESTADO_SUNAT)+'</span>':''}`:'<span class="badge b-no">NOTA DE PEDIDO</span>';
 
 /* ============ DASHBOARD ============ */
 async function loadDash(){
   const d=await api('dashboard');DASHD=d;
   const bar=(v,l)=>{if(!l)return'';const p=Math.min(100,v/l*100);return `<div class="bar ${p>=100?'over':p>=80?'warn':''}"><div style="width:${p}%"></div></div><i>${p.toFixed(0)}% del tope mensual RUS (${fm(l)})</i>`};
   const nMb=S.productos.filter(p=>p.ESTADO!=='INACTIVO'&&pMg(p).bajo).length;
-  const k=(t,b,i,go)=>`<div class="kpi ${go?'lnk':''}" ${go?`onclick="show('${go}')"`:''}><small>${t}</small><b>${b}</b>${i||''}</div>`;
+  const k=(c,ic,t,b,i,go)=>`<div class="kpi ${c} ${go?'lnk':''}" ${go?`onclick="show('${go}')"`:''}><span class="ic">${ic}</span><small>${t}</small><b>${b}</b>${i||''}</div>`;
   let eq='';
   if(d.equi&&can('equi')){const e=d.equi;
-    eq=!e.calculable?k('Punto de equilibrio','—','<i>Registra ventas o costos para calcularlo</i>','equi')
-     :k('Punto de equilibrio del mes',e.pct.toFixed(0)+'%',`<div class="bar ${e.falta<=0?'':''}"><div style="width:${Math.min(100,e.pct)}%"></div></div><i>${e.falta>0?'Falta vender '+fm(e.falta)+' · '+fm(e.faltaDiaria)+'/día':'¡Meta alcanzada!'}</i>`,'equi');}
-  $('#v-dash').innerHTML=`<div class="kpis">
-   ${k('Ventas del mes',fm(d.ventasMes),bar(d.ventasMes,d.limiteRus))}
-   ${k('Compras del mes',fm(d.comprasMes),bar(d.comprasMes,d.limiteRus))}
-   ${k('Utilidad bruta del mes',fm(d.utilidadMes),'<i>Venta − costo promedio</i>')}
-   ${k('Valor del inventario',fm(d.valorInventario),`<i>${d.nProductos} productos activos</i>`)}
-   ${k('Ventas SIN comprobante',fm(d.ventasSinComp),`<i>${d.nVentasSinComp} operaciones del mes</i>`)}
-   ${k('Compras SIN comprobante',fm(d.comprasSinComp),'<i>del mes</i>')}
-   ${k('Lotes vencidos',`<span style="color:${d.nVencidos?'var(--red)':''}">${d.nVencidos}</span>`,`<i>${d.nPorVencer} por vencer</i>`,'stock')}
-   ${k('Stock bajo o en mínimo',`<span style="color:${d.nBajos?'var(--amb)':''}">${d.nBajos}</span>`,'<i>productos</i>','stock')}
-   ${can('prod')||can('rep')?k('Margen bajo el objetivo',`<span style="color:${nMb?'var(--red)':''}">${nMb}</span>`,'<i>productos</i>','prod'):''}
+    eq=!e.calculable?k('k-teal','🎯','Punto de equilibrio','—','<i>Registra ventas o costos para calcularlo</i>','equi')
+     :k('k-teal','🎯','Punto de equilibrio del mes',e.pct.toFixed(0)+'%',`<div class="bar"><div style="width:${Math.min(100,e.pct)}%"></div></div><i>${e.falta>0?'Falta vender '+fm(e.falta)+' · '+fm(e.faltaDiaria)+'/día':'¡Meta alcanzada!'}</i>`,'equi');}
+  const nom=String((S.user&&S.user.NOMBRE)||'').split(' ')[0],fecha=new Date().toLocaleDateString('es-PE',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase());
+  const mgn=d.ventasMes>0?Math.round(d.utilidadMes/d.ventasMes*100):0;
+  $('#v-dash').innerHTML=`<div class="hero"><div><h2>Hola, ${esc(nom)} 👋</h2><p>${esc(S.cfg.EMPRESA_NOMBRE||'')} · ${fecha}</p></div>
+   <div class="hs"><div><small>Ventas del mes</small><b>${fm(d.ventasMes)}</b>${bar(d.ventasMes,d.limiteRus)}</div><div><small>Compras del mes</small><b>${fm(d.comprasMes)}</b>${bar(d.comprasMes,d.limiteRus)}</div><div><small>Utilidad bruta</small><b>${fm(d.utilidadMes)}</b><i>${mgn}% de margen</i></div></div></div>
+  <div class="kpis">
+   ${k('k-sky','📦','Valor del inventario',fm(d.valorInventario),`<i>${d.nProductos} productos activos</i>`)}
+   ${k('k-amb','📝','Notas de pedido (ventas)',fm(d.ventasSinComp),`<i>${d.nVentasSinComp} operaciones del mes</i>`)}
+   ${k('k-org','🧾','Notas de pedido (compras)',fm(d.comprasSinComp),'<i>del mes</i>')}
+   ${k(d.nVencidos?'k-red':'k-emer','⏰','Lotes vencidos',d.nVencidos,`<i>${d.nPorVencer} por vencer</i>`,'stock')}
+   ${k(d.nBajos?'k-amb':'k-emer','📉','Stock bajo o en mínimo',d.nBajos,'<i>productos</i>','stock')}
+   ${can('prod')||can('rep')?k(nMb?'k-pink':'k-emer','💹','Margen bajo el objetivo',nMb,'<i>productos</i>','prod'):''}
    ${eq}
   </div>
-  <div class="card cardc"><h3>Ventas vs. compras por mes (últimos 12 meses)</h3><div class="lg"><span><i style="background:#0f8b8d"></i>Ventas</span><span><i style="background:#1f3a5f"></i>Compras</span></div><div id="chartBox"></div></div>`;
+  <div class="card cardc"><h3>Ventas vs. compras por mes (últimos 12 meses)</h3><div class="lg"><span><i style="background:#10b981"></i>Ventas</span><span><i style="background:#6366f1"></i>Compras</span></div><div id="chartBox"></div></div>`;
   fitDash();
 }
 let DASHD=null;
@@ -654,8 +703,8 @@ function chartMeses(sr,W,H){
   for(let i=0;i<=4;i++){const v=nice*i/4,y=yy(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e6ebf1"/><text x="${L-6}" y="${y+4}" text-anchor="end">${kf(v)}</text>`}
   sr.forEach((x,i)=>{
     const cx=L+g*i+g/2,mes=ML[Number(x.mes.slice(5,7))-1]+' '+x.mes.slice(2,4);
-    s+=`<rect x="${cx-bw-1}" y="${yy(x.ventas)}" width="${bw}" height="${T+ih-yy(x.ventas)}" fill="#0f8b8d" rx="2"><title>${mes} · Ventas ${fm(x.ventas)}</title></rect>`;
-    s+=`<rect x="${cx+1}" y="${yy(x.compras)}" width="${bw}" height="${T+ih-yy(x.compras)}" fill="#1f3a5f" rx="2"><title>${mes} · Compras ${fm(x.compras)}</title></rect>`;
+    s+=`<rect x="${cx-bw-1}" y="${yy(x.ventas)}" width="${bw}" height="${T+ih-yy(x.ventas)}" fill="#10b981" rx="3"><title>${mes} · Ventas ${fm(x.ventas)}</title></rect>`;
+    s+=`<rect x="${cx+1}" y="${yy(x.compras)}" width="${bw}" height="${T+ih-yy(x.compras)}" fill="#6366f1" rx="3"><title>${mes} · Compras ${fm(x.compras)}</title></rect>`;
     s+=`<text x="${cx}" y="${H-14}" text-anchor="middle">${mes}</text>`;
   });
   return s+'</svg>';
@@ -682,11 +731,12 @@ function buildDoc(K){
   const v=K==='V',p=v?'v':'c';
   $('#v-'+(v?'vender':'comprar')).innerHTML=`
   <div class="card"><h3>${v?'Registrar venta':'Registrar compra'}</h3>
+   <div id="${p}NpBan" class="npban" style="display:none"><b>NOTA DE PEDIDO</b> · documento interno, no es comprobante de pago ni se envía a SUNAT. <a onclick="toggleNP('${K}')">Volver a comprobante</a></div>
    <div class="grid">
     <label>Fecha<input type="date" id="${p}Fecha"></label>
     <label>${v?'Cliente':'Proveedor'}<select id="${p}Ter"></select></label>
     ${v?'<label>Vendedor<select id="vVend"></select></label>':''}
-    <label>¿Con comprobante?<select id="${p}Con" onchange="onTipo('${K}')"><option value="SI">SI</option><option value="NO">NO (sin comprobante)</option></select></label>
+    <label style="display:none">¿Con comprobante?<select id="${p}Con" onchange="onTipo('${K}')"><option value="SI">SI</option><option value="NO">NO (nota de pedido)</option></select></label>
     <label class="${p}c">Tipo de comprobante<select id="${p}Tipo" onchange="onTipo('${K}')"></select></label>
     <label class="${p}c ${p}s">${v?'Serie-Número del ticket':'Serie-Número del proveedor'}<input id="${p}Serie" placeholder="${v?'T001-00000123':'F001-00000123'}" onblur="this.value=normSerie(this.value)"></label>
     <div class="${p}c ${p}a muted" style="align-self:end;padding-bottom:8px">La serie y el número se asignan solos al guardar.</div>
@@ -697,14 +747,15 @@ function buildDoc(K){
     ${v?'<label class="vf">Forma de pago<select id="vForma" onchange="onForma()"><option value="CONTADO">CONTADO</option><option value="CREDITO">CRÉDITO (en cuotas)</option></select></label>':''}
     <label class="w2">Observación${v?'':' / motivo'}<input id="${p}Obs"></label>
    </div>
-   <div class="scroll"><table class="t"><thead><tr><th style="min-width:230px">Producto</th><th style="min-width:150px">Lote / Vence</th><th class="num">Stock</th><th style="width:100px">Cantidad</th><th style="width:115px">${v?'Precio unit.':'Costo unit.'}</th><th class="num">Subtotal</th><th></th></tr></thead><tbody id="${p}Items"></tbody></table></div>
-   <div style="margin-top:8px"><button class="ghost" onclick="addItem('${K}')">+ Agregar producto</button></div>
+   <div class="scroll itemsbox" id="${p}Box"><table class="t"><thead><tr><th style="min-width:230px">Producto</th><th style="min-width:150px">Lote / Vence</th><th class="num">Stock</th><th style="width:100px">Cantidad</th><th style="width:115px">${v?'Precio unit.':'Costo unit.'}</th><th class="num">Subtotal</th><th></th></tr></thead><tbody id="${p}Items"></tbody></table></div>
+   <div style="margin-top:8px"><button class="ghost" onclick="addItem('${K}')">+ Agregar producto</button> <span id="${p}Cnt" class="muted"></span></div>
    ${v?'<div id="vPagosBox" style="margin-top:12px"><b>Medios de pago</b> <span id="vPagoSt" class="muted"></span><div id="vPagos" style="margin-top:6px"></div><button class="ghost" onclick="addPago()">+ Agregar otro medio de pago</button></div><div id="vCuotasBox" style="margin-top:12px;display:none"><b>Cuotas del crédito</b> <span id="vCuotaSt" class="muted"></span><div id="vCuotas" style="margin-top:6px"></div><button class="ghost" onclick="addCuota()">+ Agregar cuota</button></div>':''}
-   <div class="totalbar"><span id="${p}Desg" class="muted"></span><span>Total: <b id="${p}Total">0.00</b></span><button class="pri" onclick="guardarDoc('${K}')">${v?'Guardar venta':'Guardar compra'}</button></div>
+   <div class="totalbar"><span id="${p}Desg" class="muted"></span><span>Total: <b id="${p}Total">0.00</b></span><button class="pri" id="${p}Save" onclick="guardarDoc('${K}')">${v?'Guardar venta':'Guardar compra'}</button></div>
+   <div class="npbar"><a id="${p}NpLink" onclick="toggleNP('${K}')">Registrar como nota de pedido (sin comprobante)</a></div>
   </div>
   <div class="card"><h3>${v?'Ventas registradas':'Compras registradas'}</h3>
    <div class="row"><label>Desde<input type="date" id="${p}Desde"></label><label>Hasta<input type="date" id="${p}Hasta"></label>
-    <label>Comprobante<select id="${p}Filt"><option value="">Todos</option><option value="SI">Con comprobante</option><option value="NO">Sin comprobante</option></select></label>
+    <label>Comprobante<select id="${p}Filt"><option value="">Todos</option><option value="SI">Con comprobante</option><option value="NO">Notas de pedido</option></select></label>
     <button onclick="loadDocs('${K}')">Buscar</button></div>
    <div id="${p}Lista" class="scroll"></div></div>`;
 }
@@ -712,10 +763,10 @@ function initDoc(K){
   const v=K==='V',p=v?'v':'c';
   $('#'+p+'Fecha').value=S.hoy;$('#'+p+'Fecha').max=S.hoy;
   $('#'+p+'Ter').innerHTML=dnom(v?'CLIENTE':'PROVEEDOR').map(t=>`<option value="${t.ID_TERCERO}">${esc(t.NOMBRE)}${t.NRO_DOC?' · '+esc(t.NRO_DOC):''}</option>`).join('');
-  const tipos=v?['01','03','07','08','12'].filter(c=>!(c==='01'&&esRUS())):['01','03','07','08','12','99'];
+  const tipos=v?(esRUS()?['03']:['01','03','07','08','12']):['01','03','07','08','12','99'];
   $('#'+p+'Tipo').innerHTML=tipos.map(c=>`<option value="${c}">${esc(tcNombre(c))}</option>`).join('');
   $('#'+p+'Tipo').value=v?'03':'01';
-  $('#'+p+'Con').value='SI';$('#'+p+'Serie').value='';$('#'+p+'DocAf').value='';$('#'+p+'Obs').value='';$('#'+p+'Afecta').value='SI';
+  $('#'+p+'Con').value='SI';$('#'+p+'NpBan').style.display='none';$('#'+p+'NpLink').style.display='';$('#'+p+'Save').textContent=v?'Guardar venta':'Guardar compra';$('#'+p+'Serie').value='';$('#'+p+'DocAf').value='';$('#'+p+'Obs').value='';$('#'+p+'Afecta').value='SI';
   $('#'+p+'Mot').dataset.t='';
   if(v){
     $('#vForma').value='CONTADO';$('#vPagos').innerHTML='';addPago();$('#vCuotas').innerHTML='';
@@ -724,6 +775,11 @@ function initDoc(K){
   }
   if(!$('#'+p+'Desde').value){$('#'+p+'Desde').value=mesIni();$('#'+p+'Hasta').value=S.hoy}
   $('#'+p+'Items').innerHTML='';addItem(K);onTipo(K);
+}
+function toggleNP(K){
+  const p=K==='V'?'v':'c',sel=$('#'+p+'Con'),np=sel.value==='SI';
+  sel.value=np?'NO':'SI';$('#'+p+'NpBan').style.display=np?'':'none';$('#'+p+'NpLink').style.display=np?'none':'';
+  $('#'+p+'Save').textContent=np?'Guardar nota de pedido':(K==='V'?'Guardar venta':'Guardar compra');onTipo(K);
 }
 function onTipo(K){
   const p=K==='V'?'v':'c',con=conSI(K),nc=tipoNC(K),nd=tipoND(K),au=autoSerie(K);
@@ -788,6 +844,7 @@ function addItem(K){
   <td><select class="lsel" style="display:none"></select><input class="lote" placeholder="N° de lote" style="display:none"><input class="venc" type="date" title="Fecha de vencimiento" style="display:none;margin-top:3px"><span class="muted lnone">–</span></td>
   <td class="stk num muted">–</td><td><input class="qty" type="number" step="0.001" min="0" value="1" oninput="calc('${K}')"></td><td><input class="pr" type="number" step="0.01" min="0" oninput="calc('${K}')"></td><td class="sub num">0.00</td><td><button class="x" onclick="this.closest('tr').remove();calc('${K}')">✕</button></td>`;
   $('#'+p+'Items').appendChild(tr);syncRow(tr,K);
+  const bx=$('#'+p+'Box');bx.scrollTop=bx.scrollHeight;const q=tr.querySelector('.prod');if(q&&document.activeElement!==q&&bx.offsetParent)try{q.focus({preventScroll:true})}catch(e){}
 }
 function syncRow(tr,K){
   const pr=S.productos.find(x=>x.ID_PRODUCTO===tr.dataset.id),m=loteMode(K),on=pr&&ctrl(pr)&&m;
@@ -817,7 +874,7 @@ function totales(K,entered){
   const i=Math.round(entered*t*100)/100;return{base:entered,igv:i,total:Math.round((entered+i)*100)/100,t};
 }
 function calc(K){
-  const p=K==='V'?'v':'c';let eG=0,eO=0;
+  const p=K==='V'?'v':'c';let eG=0,eO=0;{const n=$$('#'+p+'Items tr').length;$('#'+p+'Cnt').textContent=n+(n===1?' ítem':' ítems')+(n>6?' · desplázate dentro del recuadro':'')}
   $$('#'+p+'Items tr').forEach(tr=>{
     const q=num(tr.querySelector('.qty').value),pr=num(tr.querySelector('.pr').value),s=Math.round(q*pr*100)/100;
     tr.querySelector('.sub').textContent=s.toFixed(2);
@@ -912,7 +969,7 @@ async function loadDocs(K){
     h+=`<tr class="${an?'anul':''}" style="cursor:pointer" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'':'none'"><td>${fd(d.FECHA)}</td><td>${d[idc]}</td><td>${esc(d.TERCERO)}</td>${v?`<td>${esc(d.VENDEDOR)}</td>`:''}<td>${compBadge(d)}</td>${v?`<td>${esc(pagoTxt(d))}</td>`:''}${ig?`<td class="num">${fm(d.SUBTOTAL)}</td><td class="num">${fm(d.IGV)}</td>`:''}<td class="num">${fm(d.TOTAL)}</td>${vc?`<td class="num">${fm(d.UTILIDAD)}</td>`:''}<td>${an?'<span class="badge b-an">ANULADA</span>':`<button class="dan" onclick="event.stopPropagation();anular('${K}','${d.ID}','${d[idc]}')">Anular</button>`}</td></tr>
     <tr class="det" style="display:none"><td colspan="${cols}">${an?'<b>Motivo anulación:</b> '+esc(d.MOTIVO_ANUL)+'<br>':''}${d.DOC_AFECTADO?'<b>Documento afectado:</b> '+esc(d.DOC_AFECTADO)+'<br>':''}${d.OBS?'<b>Obs:</b> '+esc(d.OBS)+'<br>':''}${v?FE.box(d):''}<small class="muted">Registrado por ${esc(d.USUARIO)} · ${fd(d.FECHA_REG)}</small><table class="t"><tbody>${d.items.map(i=>`<tr><td>${esc(i.CODIGO)} · ${esc(i.PRODUCTO)}</td><td>${i.LOTE?esc(i.LOTE)+(i.FECHA_VENC?' · vence '+fd(i.FECHA_VENC):''):''}</td><td class="num">${fq(i.CANTIDAD)} ${esc(i.UNIDAD)}</td><td class="num">${fm(v?i.PRECIO_UNIT:i.COSTO_UNIT)}</td><td class="num">${fm(i.SUBTOTAL)}</td></tr>`).join('')}</tbody></table></td></tr>`;
   });
-  h+=`</tbody><tfoot><tr><td colspan="${cols-1-(vc?1:0)-(ig?2:0)}">Total sin anuladas: ${s.n} docs · Con comprobante ${fm(s.con.total)} · Sin comprobante ${fm(s.sin.total)}</td>${ig?`<td class="num">${fm(s.base)}</td><td class="num">${fm(s.igv)}</td>`:''}<td class="num">${fm(s.total)}</td>${vc?`<td class="num">${fm(s.utilidad)}</td>`:''}<td></td></tr></tfoot></table>`;
+  h+=`</tbody><tfoot><tr><td colspan="${cols-1-(vc?1:0)-(ig?2:0)}">Total sin anuladas: ${s.n} docs · Con comprobante ${fm(s.con.total)} · Notas de pedido ${fm(s.sin.total)}</td>${ig?`<td class="num">${fm(s.base)}</td><td class="num">${fm(s.igv)}</td>`:''}<td class="num">${fm(s.total)}</td>${vc?`<td class="num">${fm(s.utilidad)}</td>`:''}<td></td></tr></tfoot></table>`;
   $('#'+p+'Lista').innerHTML=r.docs.length?h:'<span class="muted">Sin resultados.</span>';
 }
 async function anular(K,id,cod){
@@ -1421,7 +1478,7 @@ async function repParams(){
   const dr=(a,b)=>`<label>Desde<input type="date" id="rD" value="${a}"></label><label>Hasta<input type="date" id="rH" value="${b}"></label>`;
   const cat=`<label>Categoría<select id="rCat"><option value="">Todas</option>${opts(S.cats)}</select></label>`;
   let h='';
-  if(k==='ventas'||k==='compras')h=dr(mesIni(),S.hoy)+`<label>Comprobante<select id="rC"><option value="">Todos</option><option value="SI">Solo CON comprobante</option><option value="NO">Solo SIN comprobante</option></select></label>`+(k==='ventas'?`<label>Vendedor<select id="rV"><option value="">Todos</option>${(S.vendedores||[]).map(x=>`<option value="${x.ID}">${esc(x.USUARIO)}</option>`).join('')}</select></label>`:'')+`<label>Anuladas<select id="rAn"><option value="0">No incluir</option><option value="1">Incluir (marcadas)</option></select></label><label>Detalle de ítems<select id="rDet"><option value="0">No</option><option value="1">Sí (hoja aparte)</option></select></label>`;
+  if(k==='ventas'||k==='compras')h=dr(mesIni(),S.hoy)+`<label>Comprobante<select id="rC"><option value="">Todos</option><option value="SI">Solo CON comprobante</option><option value="NO">Solo NOTAS DE PEDIDO</option></select></label>`+(k==='ventas'?`<label>Vendedor<select id="rV"><option value="">Todos</option>${(S.vendedores||[]).map(x=>`<option value="${x.ID}">${esc(x.USUARIO)}</option>`).join('')}</select></label>`:'')+`<label>Anuladas<select id="rAn"><option value="0">No incluir</option><option value="1">Incluir (marcadas)</option></select></label><label>Detalle de ítems<select id="rDet"><option value="0">No</option><option value="1">Sí (hoja aparte)</option></select></label>`;
   if(k==='caja')h=dr(S.hoy,S.hoy);
   if(k==='rotacion')h=dr(mesIni(),S.hoy)+cat;
   if(k==='venc')h=`<label>Alertar a (días)<input type="number" id="rDias" value="${esc(S.cfg.ALERTA_VENC_DIAS||30)}"></label><label>Mostrar<select id="rE"><option value="">Todos los lotes</option><option value="ALERTA">Vencidos y por vencer</option><option value="VENCIDO">Solo vencidos</option></select></label>`;
@@ -1440,7 +1497,7 @@ async function repRun(){
 const M=v=>fm(v);
 const per=(a,b)=>'Del '+fd(a)+' al '+fd(b);
 const prodTxt=d=>d.items.map(i=>fq(Math.abs(i.CANTIDAD))+' x '+i.PRODUCTO+(i.LOTE?' ['+i.LOTE+(i.FECHA_VENC?' v.'+fd(i.FECHA_VENC):'')+']':'')).join(' ; ');
-const compTxt=d=>d.CON_COMPROBANTE==='SI'?d.TIPO_COMP+' '+d.SERIE_NUM:'SIN COMPROBANTE';
+const compTxt=d=>d.CON_COMPROBANTE==='SI'?d.TIPO_COMP+' '+d.SERIE_NUM:'NOTA DE PEDIDO';
 
 async function repDocs(v){
   const f={desde:$('#rD').value,hasta:$('#rH').value,comp:$('#rC').value,anuladas:$('#rAn').value==='1',vendedor:v?$('#rV').value:''};
@@ -1457,7 +1514,7 @@ async function repDocs(v){
   cols.push({h:v?'Registró':'Registró',v:d=>d.USUARIO});
   if(an)cols.push({h:'Estado',v:d=>d.ESTADO});
   const foot=cols.map(c=>c.h==='Fecha'?'TOTAL ('+s.n+' docs)':c.h==='Base'?s.base:c.h==='IGV'?s.igv:c.h==='Total'?s.total:c.h==='Costo'?s.costo:c.h==='Utilidad'?s.utilidad:'');
-  const bl=[B.kp((v?[['Total vendido',M(s.total)]]:[['Total comprado',M(s.total)]]).concat([['Con comprobante',M(s.con.total)+' ('+s.con.n+')'],['Sin comprobante',M(s.sin.total)+' ('+s.sin.n+')']]).concat(ig?[['IGV',M(s.igv)]]:[]).concat(vc?[['Costo de ventas',M(s.costo)],['Utilidad bruta',M(s.utilidad)]]:[]))];
+  const bl=[B.kp((v?[['Total vendido',M(s.total)]]:[['Total comprado',M(s.total)]]).concat([['Con comprobante',M(s.con.total)+' ('+s.con.n+')'],['Notas de pedido',M(s.sin.total)+' ('+s.sin.n+')']]).concat(ig?[['IGV',M(s.igv)]]:[]).concat(vc?[['Costo de ventas',M(s.costo)],['Utilidad bruta',M(s.utilidad)]]:[]))];
   bl.push(B.h('Detalle de operaciones (una línea por '+(v?'venta':'compra')+')'),B.tb(cols,docs,foot));
   const pct=a=>s.total?(a/s.total*100).toFixed(1)+'%':'0%';
   bl.push(B.h('Por condición de comprobante'),B.tb([{h:'Condición',v:x=>x[0]},{h:'N° docs',t:'n',v:x=>x[1]},{h:'Monto',t:'m',v:x=>x[2]},{h:'% del total',v:x=>pct(x[2])}],[['CON comprobante',s.con.n,s.con.total],['SIN comprobante',s.sin.n,s.sin.total]]));
@@ -1472,7 +1529,7 @@ async function repDocs(v){
     bl.push(B.h('Detalle de ítems'),B.tb([{h:'Fecha',t:'d',v:x=>x.d.FECHA},{h:'N° interno',v:x=>x.d[idc]},{h:'Comprobante',v:x=>compTxt(x.d)},{h:'Producto',v:x=>x.i.CODIGO+' · '+x.i.PRODUCTO},{h:'Lote',v:x=>x.i.LOTE},{h:'Vence',t:'d',v:x=>x.i.FECHA_VENC},{h:'Cantidad',t:'q',v:x=>x.i.CANTIDAD},{h:v?'P. unit.':'C. unit.',t:'m',v:x=>v?x.i.PRECIO_UNIT:x.i.COSTO_UNIT},{h:'Subtotal',t:'m',v:x=>x.i.SUBTOTAL}],lines,null,'Detalle ítems'));
   }
   if(s.anuladas&&!an)bl.push(B.note('No incluye '+s.anuladas+' documento(s) anulado(s) en el período.'));
-  const filt=f.comp==='SI'?' · Solo CON comprobante':f.comp==='NO'?' · Solo SIN comprobante':'';
+  const filt=f.comp==='SI'?' · Solo CON comprobante':f.comp==='NO'?' · Solo NOTAS DE PEDIDO':'';
   renderRep(v?'Reporte de ventas':'Reporte de compras',per(f.desde,f.hasta)+filt+(f.vendedor?' · Vendedor '+((S.vendedores||[]).find(x=>x.ID===f.vendedor)||{}).USUARIO:''),bl);
 }
 async function repCaja(){
@@ -1484,11 +1541,11 @@ async function repCaja(){
   const pm={};ent.forEach(e=>{const g=pm[e.medio]=pm[e.medio]||{n:0,con:0,sin:0,t:0};g.n++;g.t+=e.monto;if(e.con)g.con+=e.monto;else g.sin+=e.monto});
   const dias={};ent.forEach(e=>{const g=dias[e.d.FECHA]=dias[e.d.FECHA]||{f:e.d.FECHA,m:{},t:0,con:0,sin:0};g.m[e.medio]=(g.m[e.medio]||0)+e.monto;g.t+=e.monto;if(e.con)g.con+=e.monto;else g.sin+=e.monto});
   const drows=Object.values(dias).sort((a,b)=>a.f<b.f?-1:1);
-  const dcols=[{h:'Fecha',t:'d',v:x=>x.f}].concat(medios.map(m=>({h:m,t:'m',v:x=>x.m[m]||0}))).concat([{h:'TOTAL',t:'m',v:x=>x.t},{h:'Con comprobante',t:'m',v:x=>x.con},{h:'Sin comprobante',t:'m',v:x=>x.sin}]);
-  const dfoot=dcols.map((c,i)=>i===0?'TOTAL':c.h==='TOTAL'?tot:c.h==='Con comprobante'?con:c.h==='Sin comprobante'?tot-con:medios.includes(c.h)?ent.filter(e=>e.medio===c.h).reduce((a,e)=>a+e.monto,0):'');
+  const dcols=[{h:'Fecha',t:'d',v:x=>x.f}].concat(medios.map(m=>({h:m,t:'m',v:x=>x.m[m]||0}))).concat([{h:'TOTAL',t:'m',v:x=>x.t},{h:'Con comprobante',t:'m',v:x=>x.con},{h:'Notas de pedido',t:'m',v:x=>x.sin}]);
+  const dfoot=dcols.map((c,i)=>i===0?'TOTAL':c.h==='TOTAL'?tot:c.h==='Con comprobante'?con:c.h==='Notas de pedido'?tot-con:medios.includes(c.h)?ent.filter(e=>e.medio===c.h).reduce((a,e)=>a+e.monto,0):'');
   renderRep('Reporte de caja — cobros por medio de pago',per(f.desde,f.hasta)+' · Una venta pagada con varios medios se reparte en cada uno · Las notas de crédito restan',[
-    B.kp([['Total cobrado',M(tot)],['Con comprobante',M(con)],['Sin comprobante',M(tot-con)],['Ventas',String(docs.length)]]),
-    B.h('Resumen por medio de pago'),B.tb([{h:'Medio de pago',v:x=>x[0]},{h:'N° cobros',t:'n',v:x=>x[1].n},{h:'Con comprobante',t:'m',v:x=>x[1].con},{h:'Sin comprobante',t:'m',v:x=>x[1].sin},{h:'Total',t:'m',v:x=>x[1].t},{h:'% del total',v:x=>tot?(x[1].t/tot*100).toFixed(1)+'%':'0%'}],Object.entries(pm),['TOTAL',ent.length,con,tot-con,tot,'']),
+    B.kp([['Total cobrado',M(tot)],['Con comprobante',M(con)],['Notas de pedido',M(tot-con)],['Ventas',String(docs.length)]]),
+    B.h('Resumen por medio de pago'),B.tb([{h:'Medio de pago',v:x=>x[0]},{h:'N° cobros',t:'n',v:x=>x[1].n},{h:'Con comprobante',t:'m',v:x=>x[1].con},{h:'Notas de pedido',t:'m',v:x=>x[1].sin},{h:'Total',t:'m',v:x=>x[1].t},{h:'% del total',v:x=>tot?(x[1].t/tot*100).toFixed(1)+'%':'0%'}],Object.entries(pm),['TOTAL',ent.length,con,tot-con,tot,'']),
     B.h('Caja diaria por medio de pago'),B.tb(dcols,drows,dfoot),
     B.h('Detalle de cobros'),B.tb([{h:'Fecha',t:'d',v:e=>e.d.FECHA},{h:'N° interno',v:e=>e.d.ID_VENTA},{h:'Cliente',v:e=>e.d.TERCERO},{h:'Vendedor',v:e=>e.d.VENDEDOR},{h:'Medio de pago',v:e=>e.medio},{h:'Condición',v:e=>e.con?'CON':'SIN'},{h:'Comprobante',v:e=>compTxt(e.d)},{h:'Monto',t:'m',v:e=>e.monto}],ent,['','','','','','','TOTAL',tot])
   ]);
