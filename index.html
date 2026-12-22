@@ -143,6 +143,11 @@ table.t tbody tr:hover td{background:#faf8ff}
 /* documentos */
 .itemsbox{max-height:310px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
 .itemsbox table.t thead th{position:sticky;top:0;z-index:2}
+.itemsbox.noalm .almtd,.itemsbox.noalm .almth{display:none}
+.asel{min-width:130px}
+.sugov{position:fixed;inset:0;background:rgba(30,20,60,.55);z-index:9998;display:flex;align-items:center;justify-content:center;padding:14px}
+.sugm{background:#fff;border-radius:16px;padding:20px;max-width:760px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.sugm h3{margin-top:0}
 .npbar{margin-top:6px;text-align:right;font-size:11px}.npbar a{color:#a5a1c4;cursor:pointer;text-decoration:none}.npbar a:hover{color:var(--teal);text-decoration:underline}
 .npban{background:linear-gradient(90deg,#fff7ed,#ffedd5);border:1px dashed #fb923c;border-radius:10px;padding:8px 12px;margin-bottom:10px;color:#9a3412;font-size:13px}
 .npban a{cursor:pointer;color:#c2410c;font-weight:700;margin-left:8px}
@@ -193,8 +198,8 @@ table.t tbody tr:hover td{background:#faf8ff}
     <div id="s-stock" class="card"></div><div id="s-kardex" class="card" style="display:none"></div><div id="s-venc" class="card" style="display:none"></div>
   </section>
   <section id="v-inv" class="view">
-    <div class="sub" id="invTabs"><button data-s="ajuste" class="on">Ajustes / Inv. inicial</button><button data-s="toma">Toma de inventario</button></div>
-    <div id="s-ajuste" class="card"></div><div id="s-toma" style="display:none"></div>
+    <div class="sub" id="invTabs"><button data-s="ajuste" class="on">Ajustes / Inv. inicial</button><button data-s="toma">Toma de inventario</button><button data-s="traslado">Traslados</button><button data-s="impinv">Importar inventario inicial</button></div>
+    <div id="s-ajuste" class="card"></div><div id="s-toma" style="display:none"></div><div id="s-traslado" class="card" style="display:none"></div><div id="s-impinv" class="card" style="display:none"></div>
   </section>
   <section id="v-prod" class="view"></section>
   <section id="v-terc" class="view"></section>
@@ -224,6 +229,14 @@ const fm=n=>(S.cfg.MONEDA||'S/')+' '+num(n).toLocaleString('es-PE',{minimumFract
 const fq=n=>num(n).toLocaleString('es-PE',{maximumFractionDigits:3});
 /** 'yyyy-MM-dd' o 'yyyy-MM-dd HH:mm:ss' -> dd/mm/yyyy [HH:mm] */
 const fd=s=>{s=String(s||'');const m=/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(s);return m?m[3]+'/'+m[2]+'/'+m[1]+(m[4]?' '+m[4]+':'+m[5]:''):s};
+S.alm={rubro:'COMERCIAL',almacenes:[]};
+const almAct=()=>((S.alm&&S.alm.almacenes)||[]).filter(a=>a.ACTIVO);
+const almOn=()=>almAct().length>1;
+const almNom=id=>{const a=((S.alm&&S.alm.almacenes)||[]).find(x=>x.ID===id);return a?a.NOMBRE:''};
+const almPrin=()=>(almAct().find(a=>a.ES_PRINCIPAL)||almAct()[0]||{}).ID||'';
+const stkAlm=(p,a)=>{const x=(p.STOCK_ALM||[]).find(y=>y.ALMACEN_ID===a);return x?num(x.STOCK):0};
+const ubiAlm=(p,a)=>{const x=(p.STOCK_ALM||[]).find(y=>y.ALMACEN_ID===a);return x&&x.UBICACION?x.UBICACION:(p.ALMACEN_DEF===a?(p.UBICACION_DEF||''):'')};
+const almOpts=(sel)=>almAct().map(a=>`<option value="${a.ID}" ${a.ID===sel?'selected':''}>${esc(a.NOMBRE)}</option>`).join('');
 const opts=(arr,sel)=>(arr||[]).map(x=>`<option ${x===sel?'selected':''}>${esc(x)}</option>`).join('');
 const can=m=>S.user&&(S.user.ROL==='ADMIN'||S.user.MODULOS.includes(m));
 const igvOn=()=>num(S.cfg.TASA_EFECTIVA)>0;
@@ -282,12 +295,14 @@ const API={
   guardarProducto:p=>rpc('guardar_producto',{p}),
   guardarTercero:t=>rpc('guardar_tercero',{t}),
   importarProductos:(rows,act,ap)=>rpc('importar_productos',{p_rows:rows,p_actualizar:!!act,p_aplicar:!!ap}),
+  importarInv:(rows,ap)=>rpc('importar_inventario',{p_rows:rows,p_aplicar:!!ap}),
+  trasladar:p=>rpc('trasladar_stock',{p}),
   registrarVenta:p=>rpc('registrar_venta',{p}),
   registrarCompra:p=>rpc('registrar_compra',{p}),
   anular:(tipo,id,m)=>rpc('anular_documento',{p_tipo:tipo,p_id:id,p_motivo:m}),
-  ajuste:p=>rpc('registrar_ajuste',{p:{producto_id:p.productoId,tipo:p.tipo,cantidad:Number(p.cantidad),costo_unit:p.costoUnit===''||p.costoUnit==null?null:Number(p.costoUnit),motivo:p.motivo,fecha:p.fecha,lote:p.lote,venc:p.venc}}),
-  listarTomas:async()=>(await sel(sb.from('tomas').select('id,numero,fecha,categoria,estado,ajustes_aplicados').order('numero',{ascending:false})))
-    .map(t=>({ID_TOMA:t.id,COD:'TI-'+pad(t.numero,4),FECHA:t.fecha,CATEGORIA:t.categoria,ESTADO:t.estado,AJUSTES_APLICADOS:t.ajustes_aplicados||''})),
+  ajuste:p=>rpc('registrar_ajuste',{p:{producto_id:p.productoId,tipo:p.tipo,cantidad:Number(p.cantidad),costo_unit:p.costoUnit===''||p.costoUnit==null?null:Number(p.costoUnit),motivo:p.motivo,fecha:p.fecha,lote:p.lote,venc:p.venc,almacen_id:p.almacenId||null,ubicacion:p.ubicacion||''}}),
+  listarTomas:async()=>(await sel(sb.from('tomas').select('id,numero,fecha,categoria,estado,ajustes_aplicados,almacen_id').order('numero',{ascending:false})))
+    .map(t=>({ID_TOMA:t.id,COD:'TI-'+pad(t.numero,4),FECHA:t.fecha,CATEGORIA:t.categoria,ESTADO:t.estado,AJUSTES_APLICADOS:t.ajustes_aplicados||'',ALMACEN:almNom(t.almacen_id)})),
   crearToma:p=>rpc('crear_toma',{p}),
   getToma:async id=>adaptToma(await rpc('get_toma',{p_id:id})),
   guardarConteo:(id,c)=>rpc('guardar_conteo',{p_toma:id,p_conteos:c}),
@@ -421,7 +436,7 @@ async function iniciar(session){
       LIC.bloqueo(lic);return;
     }
     const r=await rpc('bootstrap');
-    Object.assign(S,r);await empId();
+    Object.assign(S,r);try{S.alm=await rpc('almacenes_data')}catch(e){}await empId();
     paintHeader();paintLists();$('#login').style.display='none';
     buildNav();buildDoc('V');buildDoc('C');initDoc('V');initDoc('C');
     show(firstView());LIC.banner(lic);
@@ -619,7 +634,7 @@ const LIC={
 };
 
 const VIEWS=[['dash','Resumen'],['vender','Vender'],['comprar','Comprar'],['precios','Precios'],['stock','Stock'],['inv','Inventario'],['prod','Productos'],['terc','Clientes / Proveedores'],['equi','Punto de equilibrio'],['rep','Reportes'],['cfg','Configuración'],['lic','Licencias']];
-const vOk=v=>v==='lic'?!!S.sa:v==='cfg'?(can('cfg')||can('usr')):can(v);
+const vOk=v=>v==='lic'?!!S.sa:v==='cfg'?(can('cfg')||can('usr')):((v==='stock'||v==='inv')&&S.alm&&S.alm.rubro==='SERVICIOS')?false:can(v);
 function buildNav(){
   $('#nav').innerHTML=VIEWS.filter(v=>vOk(v[0])).map(v=>`<button data-v="${v[0]}">${v[1]}</button>`).join('');
   $('#user').textContent=S.user.NOMBRE+' · '+S.user.ROL;
@@ -633,7 +648,7 @@ function show(v){
   ({dash:loadDash,vender:()=>{initDoc('V');loadDocs('V')},comprar:()=>{initDoc('C');loadDocs('C')},precios:renderPrecios,stock:()=>stkShow(stkCur),inv:()=>invShow(invCur),prod:renderProd,terc:renderTerc,equi:renderEqui,rep:renderRepUI,cfg:renderCfg,lic:()=>LIC.render()})[v]();
 }
 async function refresh(){
-  const r=await api('bootstrap');Object.assign(S,r);paintHeader();paintLists();
+  const r=await api('bootstrap');Object.assign(S,r);try{S.alm=await rpc('almacenes_data')}catch(e){}paintHeader();paintLists();
 }
 function paintHeader(){
   $('#empNombre').textContent=S.cfg.EMPRESA_NOMBRE||'MI EMPRESA';
@@ -747,7 +762,7 @@ function buildDoc(K){
     ${v?'<label class="vf">Forma de pago<select id="vForma" onchange="onForma()"><option value="CONTADO">CONTADO</option><option value="CREDITO">CRÉDITO (en cuotas)</option></select></label>':''}
     <label class="w2">Observación${v?'':' / motivo'}<input id="${p}Obs"></label>
    </div>
-   <div class="scroll itemsbox" id="${p}Box"><table class="t"><thead><tr><th style="min-width:230px">Producto</th><th style="min-width:150px">Lote / Vence</th><th class="num">Stock</th><th style="width:100px">Cantidad</th><th style="width:115px">${v?'Precio unit.':'Costo unit.'}</th><th class="num">Subtotal</th><th></th></tr></thead><tbody id="${p}Items"></tbody></table></div>
+   <div class="scroll itemsbox" id="${p}Box"><table class="t"><thead><tr><th style="min-width:230px">Producto</th><th style="min-width:150px">Lote / Vence</th><th class="almth" style="min-width:150px">${v?'Almacén':'Almacén / ubicación'}</th><th class="num">Stock</th><th style="width:100px">Cantidad</th><th style="width:115px">${v?'Precio unit.':'Costo unit.'}</th><th class="num">Subtotal</th><th></th></tr></thead><tbody id="${p}Items"></tbody></table></div>
    <div style="margin-top:8px"><button class="ghost" onclick="addItem('${K}')">+ Agregar producto</button> <span id="${p}Cnt" class="muted"></span></div>
    ${v?'<div id="vPagosBox" style="margin-top:12px"><b>Medios de pago</b> <span id="vPagoSt" class="muted"></span><div id="vPagos" style="margin-top:6px"></div><button class="ghost" onclick="addPago()">+ Agregar otro medio de pago</button></div><div id="vCuotasBox" style="margin-top:12px;display:none"><b>Cuotas del crédito</b> <span id="vCuotaSt" class="muted"></span><div id="vCuotas" style="margin-top:6px"></div><button class="ghost" onclick="addCuota()">+ Agregar cuota</button></div>':''}
    <div class="totalbar"><span id="${p}Desg" class="muted"></span><span>Total: <b id="${p}Total">0.00</b></span><button class="pri" id="${p}Save" onclick="guardarDoc('${K}')">${v?'Guardar venta':'Guardar compra'}</button></div>
@@ -842,9 +857,9 @@ function addItem(K){
   const p=K==='V'?'v':'c',tr=document.createElement('tr');
   tr.innerHTML=`<td><input class="prod" list="dlProd" placeholder="Código o nombre" oninput="onProd(this,'${K}')"></td>
   <td><select class="lsel" style="display:none"></select><input class="lote" placeholder="N° de lote" style="display:none"><input class="venc" type="date" title="Fecha de vencimiento" style="display:none;margin-top:3px"><span class="muted lnone">–</span></td>
-  <td class="stk num muted">–</td><td><input class="qty" type="number" step="0.001" min="0" value="1" oninput="calc('${K}')"></td><td><input class="pr" type="number" step="0.01" min="0" oninput="calc('${K}')"></td><td class="sub num">0.00</td><td><button class="x" onclick="this.closest('tr').remove();calc('${K}')">✕</button></td>`;
+  <td class="almtd"><select class="asel" onchange="almRow(this.closest('tr'),'${K}')"></select>${K==='C'?'<input class="ubi" placeholder="Ubicación (ej. Estante 2)" style="margin-top:3px">':''}</td><td class="stk num muted">–</td><td><input class="qty" type="number" step="0.001" min="0" value="1" oninput="calc('${K}')"></td><td><input class="pr" type="number" step="0.01" min="0" oninput="calc('${K}')"></td><td class="sub num">0.00</td><td><button class="x" onclick="this.closest('tr').remove();calc('${K}')">✕</button></td>`;
   $('#'+p+'Items').appendChild(tr);syncRow(tr,K);
-  const bx=$('#'+p+'Box');bx.scrollTop=bx.scrollHeight;const q=tr.querySelector('.prod');if(q&&document.activeElement!==q&&bx.offsetParent)try{q.focus({preventScroll:true})}catch(e){}
+  const bx=$('#'+p+'Box');bx.classList.toggle('noalm',K==='V'&&!almOn());bx.scrollTop=bx.scrollHeight;const q=tr.querySelector('.prod');if(q&&document.activeElement!==q&&bx.offsetParent)try{q.focus({preventScroll:true})}catch(e){}
 }
 function syncRow(tr,K){
   const pr=S.productos.find(x=>x.ID_PRODUCTO===tr.dataset.id),m=loteMode(K),on=pr&&ctrl(pr)&&m;
@@ -858,10 +873,27 @@ function syncRow(tr,K){
     ls.innerHTML='<option value="">AUTO (vence primero)</option>'+ls2.map(l=>`<option value="${encodeURIComponent(l.LOTE)}|${l.FECHA_VENC}">${esc(l.LOTE)}${l.FECHA_VENC?' · vence '+fd(l.FECHA_VENC):''} · stock ${fq(l.STOCK_ACTUAL)}</option>`).join('');
   }
 }
+function almFill(tr,K,pr){
+  const sel=tr.querySelector('.asel'),ub=tr.querySelector('.ubi'),stk=tr.querySelector('.stk');
+  if(!pr||pr.MANEJA_STOCK===false){sel.innerHTML='';sel.style.display='none';if(ub){ub.value='';ub.style.display='none'}stk.textContent=pr?'servicio':'–';delete tr.dataset.stk;return}
+  const act=almAct();let def=pr.ALMACEN_DEF&&act.some(a=>a.ID===pr.ALMACEN_DEF)?pr.ALMACEN_DEF:almPrin();
+  if(K==='V'&&act.length&&stkAlm(pr,def)<=0){const m=act.map(a=>[a.ID,stkAlm(pr,a.ID)]).sort((x,y)=>y[1]-x[1])[0];if(m&&m[1]>0)def=m[0]}
+  sel.innerHTML=act.map(a=>`<option value="${a.ID}" ${a.ID===def?'selected':''}>${esc(a.NOMBRE)}${K==='V'?' · '+fq(stkAlm(pr,a.ID)):''}</option>`).join('');
+  sel.style.display=almOn()?'':'none';
+  if(ub){ub.style.display='';ub.value=ubiAlm(pr,def)}
+  almRow(tr,K);
+}
+function almRow(tr,K){
+  const pr=S.productos.find(x=>x.ID_PRODUCTO===tr.dataset.id);if(!pr||pr.MANEJA_STOCK===false)return;
+  const a=tr.querySelector('.asel').value,ub=tr.querySelector('.ubi'),st=a?stkAlm(pr,a):num(pr.STOCK_ACTUAL);
+  tr.dataset.stk=st;tr.querySelector('.stk').textContent=fq(st)+' '+pr.UNIDAD;
+  if(ub&&document.activeElement!==ub)ub.value=ubiAlm(pr,a);
+  calc(K);
+}
 function onProd(inp,K){
   const tr=inp.closest('tr'),pr=findProd(inp.value);
   tr.dataset.id=pr?pr.ID_PRODUCTO:'';
-  tr.querySelector('.stk').textContent=pr?fq(pr.STOCK_ACTUAL)+' '+pr.UNIDAD:'–';
+  almFill(tr,K,pr);
   if(pr)tr.querySelector('.pr').value=K==='V'?pr.PRECIO_VENTA:(pr.COSTO_PROMEDIO||'');
   syncRow(tr,K);calc(K);
 }
@@ -880,7 +912,7 @@ function calc(K){
     tr.querySelector('.sub').textContent=s.toFixed(2);
     const prod=S.productos.find(x=>x.ID_PRODUCTO===tr.dataset.id);
     if(K==='V'&&prod&&grupoDe(prod)!=='GRAVADO')eO+=s;else eG+=s;
-    tr.querySelector('.stk').style.color=(loteMode(K)==='S'&&prod&&prod.MANEJA_STOCK!==false&&q>prod.STOCK_ACTUAL)?'var(--red)':'';
+    tr.querySelector('.stk').style.color=(loteMode(K)==='S'&&prod&&prod.MANEJA_STOCK!==false&&q>(tr.dataset.stk!==undefined?num(tr.dataset.stk):prod.STOCK_ACTUAL))?'var(--red)':'';
   });
   const t=totales(K,Math.round(eG*100)/100),nc=tipoNC(K),tot=Math.round((t.total+eO)*100)/100;
   $('#'+p+'Total').textContent=(nc?'−':'')+fm(tot);
@@ -894,6 +926,7 @@ async function guardarDoc(K){
     const txt=tr.querySelector('.prod').value;if(!txt&&!tr.dataset.id)continue;
     if(!tr.dataset.id)return toast('Producto no reconocido: "'+txt+'". Elige uno de la lista.',true);
     const it={producto_id:tr.dataset.id,cantidad:Number(tr.querySelector('.qty').value)};
+    {const sl=tr.querySelector('.asel'),ub=tr.querySelector('.ubi');if(sl&&sl.value&&S.alm.almacenes.length)it.almacen_id=sl.value;if(ub&&ub.value.trim()&&ub.style.display!=='none')it.ubicacion=ub.value.trim()}
     it[v?'precio_unit':'costo_unit']=Number(tr.querySelector('.pr').value);
     const pr=S.productos.find(x=>x.ID_PRODUCTO===tr.dataset.id);
     if(ctrl(pr)&&mode==='E'){it.lote=tr.querySelector('.lote').value;it.venc=tr.querySelector('.venc').value}
@@ -928,7 +961,21 @@ async function guardarDoc(K){
   const cod=v&&r.serie?r.serie+'-'+pad(r.correlativo,8):r.doc_interno;
   toast((v?'Venta ':'Compra ')+cod+' registrada: '+fm(r.total));
   await refresh();initDoc(K);loadDocs(K);
+  if(!v&&!nc&&!nd)sugPrecios(items.map(i=>i.producto_id));
   if(v&&r.estado_sunat==='PENDIENTE'){toast('Enviando '+cod+' a SUNAT…');FE.emitir(r.id,cod).then(()=>loadDocs('V'))}
+}
+async function sugPrecios(ids){
+  let L=[];try{if(!can('prod'))return;L=await rpc('sugerir_precios',{p_ids:ids})}catch(e){return}
+  if(!L.length)return;
+  const d=document.createElement('div');d.className='sugov';
+  d.innerHTML=`<div class="sugm"><h3>💡 Sugerencia de precios</h3><p class="muted">Compraste a un costo distinto. Tu <b>costo promedio</b> (kardex y utilidad real) <b>no se toca</b>; esto solo propone precios de venta según el <b>último costo</b> (lo que cuesta reponer hoy). Puedes cambiar los montos antes de aplicar.</p><div class="scroll" style="max-height:50vh"><table class="t"><thead><tr><th></th><th>Producto</th><th class="num">Últ. costo</th><th class="num">Costo prom.</th><th class="num">Precio actual</th><th class="num">Margen hoy*</th><th class="num">Precio sugerido</th></tr></thead><tbody>${L.map((x,i)=>`<tr><td><input type="checkbox" checked data-i="${i}"></td><td>${esc(x.NOMBRE)}<br><small class="muted">${x.BASE==='MARGEN'?'costo + margen deseado '+x.MARGEN_OBJ+'%':'conserva tu recargo anterior'}</small></td><td class="num">${fm(x.ULTIMO_COSTO)}<br><small class="muted">antes ${fm(x.ULTIMO_COSTO_ANT)}</small></td><td class="num">${fm(x.COSTO_PROMEDIO)}</td><td class="num">${fm(x.PRECIO_ACTUAL)}</td><td class="num">${x.MARGEN_ACTUAL==null?'—':x.MARGEN_ACTUAL+'%'}</td><td class="num"><input type="number" step="0.01" value="${x.PRECIO_SUGERIDO}" style="width:90px" data-p="${i}"></td></tr>`).join('')}</tbody></table></div><p class="muted">*Margen sobre el último costo, sin IGV.</p><div class="row"><button class="pri" id="sugOk">Aplicar precios marcados</button><button id="sugNo">Ahora no</button></div></div>`;
+  document.body.appendChild(d);
+  d.querySelector('#sugNo').onclick=()=>d.remove();
+  d.querySelector('#sugOk').onclick=async()=>{
+    const sel=[...d.querySelectorAll('input[data-i]:checked')].map(c=>({id:L[c.dataset.i].ID_PRODUCTO,precio:Number(d.querySelector('input[data-p="'+c.dataset.i+'"]').value)}));
+    if(!sel.length){d.remove();return}
+    try{const r=await rpc('actualizar_precios',{p:sel});S.productos=r.productos;paintLists();toast(r.actualizados+' precio(s) actualizado(s).');d.remove()}catch(e){toast(e.message||String(e),true)}
+  };
 }
 const FE={
   async call(accion,extra){
@@ -1001,14 +1048,16 @@ function stkShow(s){
 }
 async function stkStock(){
   await refresh();
-  $('#s-stock').innerHTML=`<h3>Stock actual (costo promedio ponderado)</h3><div class="row"><label>Buscar<input id="stQ" oninput="pintaStock()" placeholder="código o nombre"></label><label>Categoría<select id="stCat" onchange="pintaStock()"><option value="">Todas</option>${opts(S.cats)}</select></label><label><span>&nbsp;</span><span><input type="checkbox" id="stBajo" onchange="pintaStock()"> Solo stock bajo</span></label></div><div id="stTab" class="scroll"></div>`;
+  $('#s-stock').innerHTML=`<h3>Stock actual (costo promedio ponderado)</h3><div class="row"><label>Buscar<input id="stQ" oninput="pintaStock()" placeholder="código o nombre"></label><label>Categoría<select id="stCat" onchange="pintaStock()"><option value="">Todas</option>${opts(S.cats)}</select></label>${almOn()?`<label>Almacén<select id="stAlm" onchange="pintaStock()"><option value="">Todos</option>${almOpts('')}</select></label>`:''}<label><span>&nbsp;</span><span><input type="checkbox" id="stBajo" onchange="pintaStock()"> Solo stock bajo</span></label></div><div id="stTab" class="scroll"></div>`;
   pintaStock();
 }
 function pintaStock(){
-  const q=($('#stQ').value||'').toUpperCase(),c=$('#stCat').value,b=$('#stBajo').checked;
-  const rows=S.productos.filter(p=>p.ESTADO!=='INACTIVO'&&p.MANEJA_STOCK!==false&&(!c||p.CATEGORIA===c)&&(!q||(p.CODIGO+' '+p.NOMBRE+' '+p.MARCA).toUpperCase().includes(q))&&(!b||(p.STOCK_MIN>0&&p.STOCK_ACTUAL<=p.STOCK_MIN)));
-  const tot=rows.reduce((a,p)=>a+p.VALOR_TOTAL,0);
-  $('#stTab').innerHTML=`<table class="t"><thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Und</th><th class="num">Stock</th><th class="num">Mín.</th><th class="num">Costo prom.</th><th class="num">Valor</th><th></th></tr></thead><tbody>${rows.map(p=>`<tr><td>${esc(p.CODIGO)}</td><td>${esc(p.NOMBRE)}${p.PRESENTACION?' <span class="muted">'+esc(p.PRESENTACION)+'</span>':''}</td><td>${esc(p.CATEGORIA)}</td><td>${esc(p.UNIDAD)}</td><td class="num">${fq(p.STOCK_ACTUAL)}</td><td class="num">${fq(p.STOCK_MIN)}</td><td class="num">${fm(p.COSTO_PROMEDIO)}</td><td class="num">${fm(p.VALOR_TOTAL)}</td><td>${p.STOCK_MIN>0&&p.STOCK_ACTUAL<=p.STOCK_MIN?'<span class="badge b-bajo">BAJO</span>':''}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="7">${rows.length} productos</td><td class="num">${fm(tot)}</td><td></td></tr></tfoot></table>`;
+  const q=($('#stQ').value||'').toUpperCase(),c=$('#stCat').value,b=$('#stBajo').checked,al=($('#stAlm')||{}).value||'';
+  const st=p=>al?stkAlm(p,al):num(p.STOCK_ACTUAL),val=p=>al?Math.round(st(p)*num(p.COSTO_PROMEDIO)*100)/100:num(p.VALOR_TOTAL);
+  const rows=S.productos.filter(p=>p.ESTADO!=='INACTIVO'&&p.MANEJA_STOCK!==false&&(!c||p.CATEGORIA===c)&&(!q||(p.CODIGO+' '+p.NOMBRE+' '+p.MARCA).toUpperCase().includes(q))&&(!b||(p.STOCK_MIN>0&&p.STOCK_ACTUAL<=p.STOCK_MIN))&&(!al||st(p)!==0));
+  const tot=rows.reduce((a,p)=>a+val(p),0);
+  const dist=p=>(p.STOCK_ALM||[]).filter(x=>num(x.STOCK)!==0||x.UBICACION).filter(x=>!al||x.ALMACEN_ID===al).map(x=>(almOn()?esc(almNom(x.ALMACEN_ID))+': '+fq(x.STOCK):'')+(x.UBICACION?' <span class="muted">'+(almOn()?'(':'📍 ')+esc(x.UBICACION)+(almOn()?')':'')+'</span>':'')).join('<br>');
+  $('#stTab').innerHTML=`<table class="t"><thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Und</th><th class="num">Stock</th><th>${almOn()?'Almacén / ubicación':'Ubicación'}</th><th class="num">Mín.</th><th class="num">Costo prom.</th><th class="num">Últ. costo</th><th class="num">Valor</th><th></th></tr></thead><tbody>${rows.map(p=>`<tr><td>${esc(p.CODIGO)}</td><td>${esc(p.NOMBRE)}${p.PRESENTACION?' <span class="muted">'+esc(p.PRESENTACION)+'</span>':''}</td><td>${esc(p.CATEGORIA)}</td><td>${esc(p.UNIDAD)}</td><td class="num">${fq(st(p))}</td><td>${dist(p)}</td><td class="num">${fq(p.STOCK_MIN)}</td><td class="num">${fm(p.COSTO_PROMEDIO)}</td><td class="num">${num(p.ULTIMO_COSTO)>0?fm(p.ULTIMO_COSTO):'—'}</td><td class="num">${fm(val(p))}</td><td>${p.STOCK_MIN>0&&p.STOCK_ACTUAL<=p.STOCK_MIN?'<span class="badge b-bajo">BAJO</span>':''}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="9">${rows.length} productos</td><td class="num">${fm(tot)}</td><td></td></tr></tfoot></table>`;
 }
 function stkKardex(){
   $('#s-kardex').innerHTML=`<h3>Kardex valorizado por producto</h3><div class="row"><label style="min-width:260px">Producto<input id="kP" list="dlProd" placeholder="Código o nombre"></label><label>Desde<input type="date" id="kD"></label><label>Hasta<input type="date" id="kH" value="${S.hoy}"></label><button class="pri" onclick="verKardex()">Ver kardex</button></div><div id="kOut" class="scroll"></div>`;
@@ -1017,7 +1066,7 @@ async function verKardex(){
   const p=findProd($('#kP').value);if(!p)return toast('Selecciona un producto.',true);
   const r=await api('kardex',{productoId:p.ID_PRODUCTO,desde:$('#kD').value,hasta:$('#kH').value});
   const c=x=>x===''?'':fq(x),m=x=>x===''?'':fm(x);
-  $('#kOut').innerHTML=`<table class="t"><thead><tr><th>Fecha</th><th>Movimiento</th><th>Doc.</th><th>Lote</th><th class="num">Entra</th><th class="num">C.U.</th><th class="num">Sale</th><th class="num">C.U.</th><th class="num">Saldo</th><th class="num">C. prom.</th><th class="num">Valor</th><th>Usuario</th><th>Obs.</th></tr></thead><tbody>${r.rows.map(k=>`<tr><td>${fd(k.FECHA)}</td><td>${esc(k.TIPO_MOV)}</td><td>${esc(k.DOC_REF)}</td><td>${esc(k.LOTE)}${k.FECHA_VENC?' <span class="muted">v.'+fd(k.FECHA_VENC)+'</span>':''}</td><td class="num">${c(k.ENT_CANT)}</td><td class="num">${m(k.ENT_COSTO_U)}</td><td class="num">${c(k.SAL_CANT)}</td><td class="num">${m(k.SAL_COSTO_U)}</td><td class="num">${fq(k.SALDO_CANT)}</td><td class="num">${fm(k.SALDO_COSTO_PROM)}</td><td class="num">${fm(k.SALDO_VALOR)}</td><td>${esc(k.USUARIO)}</td><td>${esc(k.OBS)}</td></tr>`).join('')}</tbody></table>`;
+  $('#kOut').innerHTML=`<table class="t"><thead><tr><th>Fecha</th><th>Movimiento</th><th>Doc.</th><th>Almacén</th><th>Lote</th><th class="num">Entra</th><th class="num">C.U.</th><th class="num">Sale</th><th class="num">C.U.</th><th class="num">Saldo</th><th class="num">C. prom.</th><th class="num">Valor</th><th>Usuario</th><th>Obs.</th></tr></thead><tbody>${r.rows.map(k=>`<tr><td>${fd(k.FECHA)}</td><td>${esc(k.TIPO_MOV)}</td><td>${esc(k.DOC_REF)}</td><td>${esc(k.ALMACEN||'')}</td><td>${esc(k.LOTE)}${k.FECHA_VENC?' <span class="muted">v.'+fd(k.FECHA_VENC)+'</span>':''}</td><td class="num">${c(k.ENT_CANT)}</td><td class="num">${m(k.ENT_COSTO_U)}</td><td class="num">${c(k.SAL_CANT)}</td><td class="num">${m(k.SAL_COSTO_U)}</td><td class="num">${fq(k.SALDO_CANT)}</td><td class="num">${fm(k.SALDO_COSTO_PROM)}</td><td class="num">${fm(k.SALDO_VALOR)}</td><td>${esc(k.USUARIO)}</td><td>${esc(k.OBS)}</td></tr>`).join('')}</tbody></table>`;
 }
 async function stkVenc(){
   $('#s-venc').innerHTML=`<h3>Lotes y vencimientos</h3><div class="row"><label>Alertar si vence en (días)<input type="number" id="vcD" value="${esc(S.cfg.ALERTA_VENC_DIAS||30)}"></label><label>Mostrar<select id="vcE"><option value="">Todos los lotes</option><option value="ALERTA" selected>Vencidos y por vencer</option><option value="VENCIDO">Solo vencidos</option></select></label><button class="pri" onclick="verVenc()">Ver</button></div><div id="vcOut" class="scroll"></div>`;
@@ -1035,20 +1084,21 @@ let invCur='ajuste';
 $('#invTabs').onclick=e=>{const b=e.target.closest('button');if(b)invShow(b.dataset.s)};
 function invShow(s){
   invCur=s;$$('#invTabs button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
-  ['ajuste','toma'].forEach(x=>$('#s-'+x).style.display=x===s?'':'none');
-  ({ajuste:invAjuste,toma:invToma})[s]();
+  ['ajuste','toma','traslado','impinv'].forEach(x=>$('#s-'+x).style.display=x===s?'':'none');
+  ({ajuste:invAjuste,toma:invToma,traslado:invTraslado,impinv:invImp})[s]();
 }
 function invAjuste(){
   $('#s-ajuste').innerHTML=`<h3>Ajuste de inventario / Inventario inicial</h3><p class="help">Usa <b>Inventario inicial</b> para cargar lo que ya tienes en almacén (con su costo y, si corresponde, lote y vencimiento). Usa <b>Ajuste entrada/salida</b> para mermas, pérdidas, productos vencidos, sobrantes, etc.</p>
   <div class="grid"><label class="w2">Producto<input id="aP" list="dlProd" placeholder="Código o nombre" oninput="ajSync()"></label><label>Tipo<select id="aT" onchange="ajSync()"><option value="INV_INICIAL">Inventario inicial</option><option value="ENTRADA">Ajuste ENTRADA (+)</option><option value="SALIDA">Ajuste SALIDA (−)</option></select></label><label>Fecha<input type="date" id="aF" value="${S.hoy}"></label>
   <label>Cantidad<input type="number" step="0.001" id="aC"></label><label id="aKw">Costo unitario<input type="number" step="0.0001" id="aK" placeholder="vacío = costo promedio"></label>
   <label id="aLw">N° de lote<input id="aL"></label><label id="aVw">Fecha de vencimiento<input type="date" id="aV"></label><label id="aSw">Lote a descontar<select id="aS"></select></label>
+  ${almOn()?`<label>Almacén<select id="aA">${almOpts(almPrin())}</select></label>`:''}<label id="aUw">Ubicación en el almacén<input id="aU" placeholder="Ej. Estante 2, nivel 3"></label>
   <label class="w2">Motivo / observación<input id="aM"></label></div><button class="pri" onclick="guardarAjuste()">Registrar</button>`;
   ajSync();
 }
 function ajSync(){
   const pr=findProd($('#aP').value),t=$('#aT').value,c=ctrl(pr),sal=t==='SALIDA';
-  $('#aKw').style.display=sal?'none':'';
+  $('#aKw').style.display=sal?'none':'';$('#aUw').style.display=sal?'none':'';{const aa=$('#aA');if(aa&&pr&&pr.ALMACEN_DEF&&!sal)aa.value=pr.ALMACEN_DEF;const au=$('#aU');if(au&&pr&&!sal&&!au.value)au.value=ubiAlm(pr,aa?aa.value:almPrin())}
   $('#aLw').style.display=c&&!sal&&pr.CONTROLA_LOTE==='SI'?'':'none';
   $('#aVw').style.display=c&&!sal&&pr.CONTROLA_VENCIMIENTO==='SI'?'':'none';
   $('#aSw').style.display=c&&sal?'':'none';
@@ -1056,18 +1106,85 @@ function ajSync(){
 }
 async function guardarAjuste(){
   const pr=findProd($('#aP').value);if(!pr)return toast('Selecciona un producto.',true);
-  const t=$('#aT').value,pl={productoId:pr.ID_PRODUCTO,tipo:t,cantidad:$('#aC').value,costoUnit:$('#aK').value,motivo:$('#aM').value,fecha:$('#aF').value};
+  const t=$('#aT').value,pl={productoId:pr.ID_PRODUCTO,tipo:t,cantidad:$('#aC').value,costoUnit:$('#aK').value,motivo:$('#aM').value,fecha:$('#aF').value,almacenId:($('#aA')||{}).value||'',ubicacion:$('#aU').value};
   if(t==='SALIDA'){const sv=$('#aS').value;if(sv){const i=sv.lastIndexOf('|');pl.lote=decodeURIComponent(sv.slice(0,i));pl.venc=sv.slice(i+1)}}
   else{pl.lote=$('#aL').value;pl.venc=$('#aV').value}
   await api('ajuste',pl);toast('Movimiento registrado.');await refresh();invAjuste();
 }
+function invTraslado(){
+  const act=almAct();
+  if(act.length<2){$('#s-traslado').innerHTML='<h3>Traslados entre almacenes</h3><p class="help">Para trasladar mercadería necesitas al menos 2 almacenes. Créalos en <b>Configuración › Almacenes y rubro</b>.</p>';return}
+  $('#s-traslado').innerHTML=`<h3>Trasladar stock entre almacenes</h3><p class="help">Mueve mercadería de un almacén a otro. El <b>stock total y el costo promedio no cambian</b>; el movimiento queda en el kardex.</p>
+  <div class="grid"><label class="w2">Producto<input id="tP" list="dlProd" placeholder="Código o nombre" oninput="trSync()"></label><label>Desde<select id="tO" onchange="trSync()">${almOpts(almPrin())}</select></label><label>Hacia<select id="tD">${almOpts('')}</select></label>
+  <label>Cantidad<input type="number" step="0.001" id="tC"></label><label>Nueva ubicación en destino<input id="tU" placeholder="Opcional"></label><label class="w2">Observación<input id="tM"></label></div>
+  <p id="tInfo" class="muted"></p><button class="pri" onclick="guardarTraslado()">Trasladar</button>`;
+  $('#tD').selectedIndex=Math.min(1,act.length-1);
+}
+function trSync(){const pr=findProd($('#tP').value);$('#tInfo').textContent=pr?'Disponible en el almacén de origen: '+fq(stkAlm(pr,$('#tO').value))+' '+pr.UNIDAD+' (total: '+fq(pr.STOCK_ACTUAL)+')':''}
+async function guardarTraslado(){
+  const pr=findProd($('#tP').value);if(!pr)return toast('Selecciona un producto.',true);
+  const ref=await api('trasladar',{producto_id:pr.ID_PRODUCTO,origen:$('#tO').value,destino:$('#tD').value,cantidad:Number($('#tC').value),ubicacion:$('#tU').value,obs:$('#tM').value});
+  toast('Traslado '+ref+' registrado.');await refresh();invTraslado();
+}
+/* ---- importar inventario inicial (con almacén y ubicación) ---- */
+const INVSYN={ID_PRODUCTO:['ID','ID_PRODUCTO'],CODIGO:['CODIGO','CODIGO_INTERNO','COD_INTERNO','COD'],NOMBRE:['NOMBRE','PRODUCTO','ARTICULO','DESCRIPCION'],ALMACEN:['ALMACEN','DEPOSITO','BODEGA'],UBICACION:['UBICACION','POSICION','ESTANTE'],STOCK_INICIAL:['STOCK_INICIAL','STOCK','CANTIDAD','CANT','EXISTENCIA','INVENTARIO_INICIAL'],COSTO:['COSTO','COSTO_UNITARIO','COSTO_UNIT','C_UNITARIO'],LOTE:['LOTE'],VENCIMIENTO:['VENCIMIENTO','FECHA_VENC','FECHA_VENCIMIENTO','VENCE']};
+const INVCOLS=['CODIGO','NOMBRE','ALMACEN','UBICACION','STOCK_INICIAL','COSTO','LOTE','VENCIMIENTO'];
+function invHeader(h){const n=normH(h);for(const k in INVSYN)if(INVSYN[k].includes(n))return k;return null}
+function invFecha(v){v=String(v||'').trim();if(/^\d{5}$/.test(v))return new Date(Date.UTC(1899,11,30)+Number(v)*864e5).toISOString().slice(0,10);const m=v.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):v}
+function invFilas(rows){
+  let hi=-1,map=[];
+  for(let i=0;i<Math.min(rows.length,15);i++){const m=rows[i].map(invHeader);if((m.includes('CODIGO')||m.includes('NOMBRE')||m.includes('ID_PRODUCTO'))&&m.includes('STOCK_INICIAL')){hi=i;map=m;break}}
+  if(hi<0)throw new Error('No encontré la fila de títulos. Necesito una columna CODIGO (o NOMBRE) y una columna STOCK_INICIAL.');
+  const out=[];
+  for(let i=hi+1;i<rows.length;i++){const o={_fila:i+1};let any=false;
+    map.forEach((k,j)=>{if(k&&rows[i][j]!==undefined&&String(rows[i][j]).trim()!==''){o[k]=k==='VENCIMIENTO'?invFecha(rows[i][j]):String(rows[i][j]).trim();any=true}});
+    if(any)out.push(o)}
+  if(!out.length)throw new Error('No hay filas con datos debajo de los títulos.');
+  return out;
+}
+let IMPI=null;
+function invImp(){
+  IMPI=null;
+  $('#s-impinv').innerHTML=`<h3>Importar inventario inicial desde Excel</h3>
+  <div class="help">Carga lo que ya tienes en almacén. Los <b>productos deben existir</b> (impórtalos antes en <b>Productos</b>). Columnas: <b>CODIGO</b> (o NOMBRE), <b>ALMACEN</b>, <b>UBICACION</b>, <b>STOCK_INICIAL</b>, <b>COSTO</b> (unitario${igvOn()?' <u>sin IGV</u>':''}), LOTE y VENCIMIENTO (si el producto los controla).<br>• Si <b>ALMACEN</b> está vacío, entra al <b>almacén principal</b>: nada queda sin almacén. • Si escribes un almacén que no existe, se <b>crea</b>. • Si COSTO está vacío se usa el costo referencial del producto. • Un producto puede estar en varias filas (una por almacén/lote). • Cada producto/almacén admite <b>una sola carga inicial</b>; después usa Ajustes o Traslados.</div>
+  <div class="row"><button onclick="invPlantilla()">Descargar plantilla (Excel)</button><label>Archivo (.xlsx / .csv)<input type="file" accept=".xlsx,.csv,.txt,.tsv" onchange="invArchivo(this.files[0])"></label></div>
+  <label>…o pega aquí las filas copiadas de Excel (con la fila de títulos)<textarea id="invT" placeholder="CODIGO&#9;ALMACEN&#9;UBICACION&#9;STOCK_INICIAL&#9;COSTO"></textarea></label>
+  <div class="row"><button class="pri" onclick="invRevisar()">Revisar (vista previa)</button><button id="invOk" class="pri" onclick="invAplicar()" disabled>Aplicar importación</button></div><div id="invOut"></div>`;
+}
+function invPlantilla(){
+  REP={title:'Plantilla de inventario inicial',sub:'Borra las filas de ejemplo. ALMACEN vacío = almacén principal. COSTO unitario'+(igvOn()?' sin IGV':'')+'. Lote y vencimiento solo si el producto los controla (fecha AAAA-MM-DD).',blocks:[B.tb(INVCOLS.map((h,i)=>({h,v:r=>r[i]})),[['PR000001','','PRINCIPAL','ESTANTE A-2','100','4.50','',''],['PR000002','','TIENDA','VITRINA 1','20','3.20','L-001','2027-06-30']])]};
+  exportXlsx();
+}
+async function invArchivo(file){
+  if(!file)return;
+  try{IMPI=/\.xlsx$/i.test(file.name)?invFilas(await readXlsx(await file.arrayBuffer())):invFilas(parseDelim(await file.text()));$('#invT').value='';invRevisar(true)}catch(e){toast(e.message||String(e),true)}
+}
+function invResumen(r,hecho){
+  return `<div class="cal"><b>${hecho?'Importación aplicada':'Vista previa'}:</b> ${r.ingresos} ingresos · <span class="${r.errores.length?'mg-bad':''}">${r.errores.length} con error</span>${r.almacenes_nuevos.length?' · se crearán los almacenes: <b>'+r.almacenes_nuevos.map(esc).join(', ')+'</b>':''}${r.errores.length?'<br>Corrige los errores en tu archivo y vuelve a revisar: no se guarda nada mientras haya errores.':''}</div>
+  ${r.errores.length?`<table class="t"><thead><tr><th>Fila</th><th>Error</th></tr></thead><tbody>${r.errores.slice(0,100).map(e=>`<tr><td>${e.fila}</td><td>${esc(e.msg)}</td></tr>`).join('')}</tbody></table>`:''}
+  <div class="scroll" style="max-height:280px"><table class="t"><thead><tr><th>Fila</th><th>Producto</th><th>Almacén</th><th>Ubicación</th><th class="num">Cantidad</th><th class="num">Costo</th></tr></thead><tbody>${r.filas.slice(0,300).map(f=>`<tr><td>${f.fila}</td><td>${esc(f.nombre)}</td><td>${esc(f.almacen)}</td><td>${esc(f.ubicacion)}</td><td class="num">${fq(f.cantidad)}</td><td class="num">${f.costo!=null?fm(f.costo):''}</td></tr>`).join('')}</tbody></table></div>`;
+}
+async function invRevisar(desdeArchivo){
+  try{
+    if(!desdeArchivo||!IMPI){const t=$('#invT').value.trim();if(t)IMPI=invFilas(parseDelim(t))}
+    if(!IMPI)return toast('Sube un archivo o pega las filas de Excel.',true);
+    const r=await api('importarInv',IMPI,false);
+    $('#invOut').innerHTML=invResumen(r,false);$('#invOk').disabled=!!r.errores.length||(r.ingresos===0&&!r.filas.length);
+  }catch(e){toast(e.message||String(e),true)}
+}
+async function invAplicar(){
+  if(!IMPI||!confirm('¿Aplicar el inventario inicial? Se registrarán las entradas en el kardex.'))return;
+  const r=await api('importarInv',IMPI,true);
+  if(r.aplicado){S.productos=r.productos;S.alm=r.almacenes;paintLists();IMPI=null;toast('Inventario inicial cargado.');$('#invOut').innerHTML=invResumen(r,true);$('#invOk').disabled=true}
+  else{$('#invOut').innerHTML=invResumen(r,false);toast('No se aplicó: revisa los errores.',true)}
+}
 let TOMA=null;
 async function invToma(){
   const l=await api('listarTomas');TOMA=null;
-  $('#s-toma').innerHTML=`<div class="card"><h3>Nueva toma de inventario</h3><div class="row"><label>Categoría<select id="tCat"><option value="">TODAS</option>${opts(S.cats)}</select></label><label style="min-width:240px">Observación<input id="tObs"></label><button class="pri" onclick="crearToma()">Iniciar toma</button></div><p class="muted">Evita registrar ventas/compras mientras cuentas. Al cerrar, la diferencia se calcula contra el stock del sistema de ese momento.</p></div>
-  <div class="card"><h3>Tomas anteriores</h3>${l.length?`<table class="t"><thead><tr><th>N°</th><th>Fecha</th><th>Categoría</th><th>Estado</th><th>Ajustes</th><th></th></tr></thead><tbody>${l.map(t=>`<tr><td>${t.COD}</td><td>${fd(t.FECHA)}</td><td>${esc(t.CATEGORIA)}</td><td>${t.ESTADO}</td><td>${esc(t.AJUSTES_APLICADOS)}</td><td><button onclick="abrirToma('${t.ID_TOMA}')">${t.ESTADO==='ABIERTA'?'Continuar conteo':'Ver'}</button></td></tr>`).join('')}</tbody></table>`:'<span class="muted">Sin tomas.</span>'}</div><div id="tDet"></div>`;
+  $('#s-toma').innerHTML=`<div class="card"><h3>Nueva toma de inventario</h3><div class="row">${almOn()?`<label>Almacén<select id="tAlm">${almOpts(almPrin())}</select></label>`:''}<label>Categoría<select id="tCat"><option value="">TODAS</option>${opts(S.cats)}</select></label><label style="min-width:240px">Observación<input id="tObs"></label><button class="pri" onclick="crearToma()">Iniciar toma</button></div><p class="muted">Evita registrar ventas/compras mientras cuentas. Al cerrar, la diferencia se calcula contra el stock del sistema de ese momento.</p></div>
+  <div class="card"><h3>Tomas anteriores</h3>${l.length?`<table class="t"><thead><tr><th>N°</th><th>Fecha</th><th>Categoría</th><th>Almacén</th><th>Estado</th><th>Ajustes</th><th></th></tr></thead><tbody>${l.map(t=>`<tr><td>${t.COD}</td><td>${fd(t.FECHA)}</td><td>${esc(t.CATEGORIA)}</td><td>${esc(t.ALMACEN||'')}</td><td>${t.ESTADO}</td><td>${esc(t.AJUSTES_APLICADOS)}</td><td><button onclick="abrirToma('${t.ID_TOMA}')">${t.ESTADO==='ABIERTA'?'Continuar conteo':'Ver'}</button></td></tr>`).join('')}</tbody></table>`:'<span class="muted">Sin tomas.</span>'}</div><div id="tDet"></div>`;
 }
-async function crearToma(){const id=await api('crearToma',{categoria:$('#tCat').value,obs:$('#tObs').value});toast('Toma creada.');await invToma();abrirToma(id)}
+async function crearToma(){const id=await api('crearToma',{categoria:$('#tCat').value,obs:$('#tObs').value,almacen_id:($('#tAlm')||{}).value||null});toast('Toma creada.');await invToma();abrirToma(id)}
 async function abrirToma(id){
   TOMA=await api('getToma',id);const ab=TOMA.cab.ESTADO==='ABIERTA';
   $('#tDet').innerHTML=`<div class="card"><h3>Toma ${TOMA.cab.COD} · ${esc(TOMA.cab.CATEGORIA)} · ${TOMA.cab.ESTADO}</h3>
@@ -1141,11 +1258,12 @@ function renderProd(){PC=0;
    <label>Marca<input id="pMar"></label><label>Presentación<input id="pPre2" placeholder="Ej. FRASCO 250 ML"></label><label>Categoría<input id="pCat" list="dlCat" placeholder="Elige o escribe una nueva"></label>
    <label>Unidad de venta<select id="pUni">${opts(S.listas.UNIDAD||['UND'])}</select></label><label>Stock mínimo<input type="number" step="0.001" id="pMin"></label>
    <label>¿Controla LOTE?<select id="pLot"><option>NO</option><option>SI</option></select></label><label>¿Controla VENCIMIENTO?<select id="pVen"><option>NO</option><option>SI</option></select></label><label>Estado<select id="pEst"><option>ACTIVO</option><option>INACTIVO</option></select></label><label>¿Maneja stock?<select id="pMan"><option value="true">SI (producto)</option><option value="false">NO (servicio)</option></select></label><label style="${esRUS()?'display:none':''}">Afectación al IGV<select id="pAfe"><option value="10">Gravado (con IGV)</option><option value="20">Exonerado</option><option value="30">Inafecto</option></select></label></div>
+  <div id="pAlmBox"><h4 style="margin:14px 0 4px">Almacén y ubicación predeterminados</h4><div class="grid"><label>Almacén<select id="pAlm"></select></label><label>Ubicación (estante, pasillo…)<input id="pUbi" placeholder="Ej. Pasillo 3 · Estante B"></label></div><p class="muted" style="margin:4px 0 0">Las compras y ventas usarán este almacén salvo que elijas otro en la línea del documento.</p></div>
   <h4 style="margin:14px 0 4px">Costo y precio</h4>
   <div class="help" style="margin-bottom:8px">${ig?'<b>Valor de venta</b> = costo + margen (sin IGV). <b>Precio de venta</b> = valor de venta + IGV ('+S.cfg.TASA_EFECTIVA+'%). El margen se calcula siempre sobre el valor de venta, sin IGV.':'<b>Precio de venta</b> = costo + margen (el RUS no discrimina IGV).'} Puedes definir un <b>margen deseado</b> y el sistema propone el precio; luego puedes <b>ajustar el precio</b> (por ejemplo, redondear 9.30 a 10.00) y verás el <b>margen real</b>. Cuando las compras cambien el costo promedio, el margen real se actualiza solo y se avisa si baja del deseado.</div>
   <div class="grid">
    <label>Costo referencial${sx}<input type="number" step="0.0001" id="pCref" oninput="pSync('m')" placeholder="Antes de la 1.ª compra"></label>
-   <label>Costo promedio actual${sx}<input id="pCosto" disabled value="—"></label>
+   <label>Costo promedio actual${sx}<input id="pCosto" disabled value="—"></label><label>Último costo de compra${sx}<input id="pUcos" disabled value="—"></label>
    <label>Margen deseado (% sobre el costo)<input type="number" step="0.01" id="pMarg" oninput="pSync('m')" placeholder="Ej. 30"></label>
    ${ig?`<label>Valor de venta (sin IGV)<input type="number" step="0.01" id="pVal" oninput="pSync('v')"></label><label>IGV (${S.cfg.TASA_EFECTIVA}%)<input id="pIgv" disabled></label>`:'<input type="hidden" id="pVal"><input type="hidden" id="pIgv">'}
    <label>Precio de venta${ig?' (con IGV)':''}<input type="number" step="0.01" id="pPre" oninput="pSync('p')"></label></div>
@@ -1158,7 +1276,13 @@ function renderProd(){PC=0;
   <div class="row"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="impAct"> Actualizar los productos que ya existen (por ID o código)</label><button class="pri" onclick="impRevisar()">Revisar (vista previa)</button><button id="impOk" class="pri" onclick="impAplicar()" disabled>Aplicar importación</button></div>
   <div id="impOut"></div></div>
   <div class="card"><h3>Catálogo</h3><div class="row"><label>Buscar<input id="pQ" oninput="listaProd()"></label><label>Mostrar<select id="pF" onchange="listaProd()"><option value="">Todos</option><option value="BAJO">Solo margen bajo el objetivo</option><option value="SINPRECIO">Sin precio</option></select></label><button class="xl" onclick="show('rep');setKind('catalogo',repRun)">Reporte con márgenes (Excel)</button></div><div id="pLista" class="scroll"></div></div>`;
-  pCostoUI();pSync();listaProd();
+  pCostoUI();pSync();listaProd();pAlmUI();
+}
+function pAlmUI(){
+  const a=$('#pAlm');if(!a)return;
+  a.innerHTML='<option value="">(Almacén principal)</option>'+almOpts('');
+  const sv=S.alm&&S.alm.rubro==='SERVICIOS';$('#pAlmBox').style.display=sv?'none':'';
+  if(sv&&!$('#pId').value)$('#pMan').value='false';
 }
 function listaProd(){
   const q=($('#pQ').value||'').toUpperCase(),f=$('#pF').value;
@@ -1168,12 +1292,12 @@ function listaProd(){
 function editProd(id){
   const p=S.productos.find(x=>x.ID_PRODUCTO===id);$('#pTit').textContent='Editar producto '+p.CODIGO;
   $('#pId').value=id;$('#pCod').value=p.CODIGO;$('#pSun').value=p.COD_SUNAT;$('#pNom').value=p.NOMBRE;$('#pMar').value=p.MARCA;$('#pPre2').value=p.PRESENTACION;$('#pCat').value=p.CATEGORIA;$('#pUni').value=p.UNIDAD;$('#pMin').value=p.STOCK_MIN;$('#pLot').value=p.CONTROLA_LOTE;$('#pVen').value=p.CONTROLA_VENCIMIENTO;$('#pEst').value=p.ESTADO;$('#pMan').value=String(p.MANEJA_STOCK!==false);$('#pAfe').value=p.AFECTACION_IGV||'10';
-  PC=num(p.COSTO_PROMEDIO);pCostoUI();$('#pCref').value=p.COSTO_REF||'';$('#pMarg').value=p.MARGEN_OBJ;
+  PC=num(p.COSTO_PROMEDIO);pCostoUI();$('#pUcos').value=num(p.ULTIMO_COSTO)>0?fm(p.ULTIMO_COSTO):'—';$('#pAlm').value=p.ALMACEN_DEF||'';$('#pUbi').value=p.UBICACION_DEF||'';$('#pCref').value=p.COSTO_REF||'';$('#pMarg').value=p.MARGEN_OBJ;
   $('#pVal').value=pVal(p).toFixed(2);$('#pPre').value=pFin(p).toFixed(2);pSync();window.scrollTo(0,0);
 }
 async function guardarProd(){
   const stored=(igvOn()&&!pInc())?$('#pVal').value:$('#pPre').value;
-  const r=await api('guardarProducto',{ID_PRODUCTO:$('#pId').value,CODIGO:$('#pCod').value,COD_SUNAT:$('#pSun').value,NOMBRE:$('#pNom').value,MARCA:$('#pMar').value,PRESENTACION:$('#pPre2').value,CATEGORIA:$('#pCat').value,UNIDAD:$('#pUni').value,STOCK_MIN:$('#pMin').value,COSTO_REF:$('#pCref').value,MARGEN_OBJ:$('#pMarg').value,PRECIO_VENTA:stored,CONTROLA_LOTE:$('#pLot').value,CONTROLA_VENCIMIENTO:$('#pVen').value,ESTADO:$('#pEst').value,MANEJA_STOCK:$('#pMan').value,AFECTACION_IGV:$('#pAfe').value});
+  const r=await api('guardarProducto',{ID_PRODUCTO:$('#pId').value,ALMACEN_DEF:$('#pAlm').value,UBICACION_DEF:$('#pUbi').value,CODIGO:$('#pCod').value,COD_SUNAT:$('#pSun').value,NOMBRE:$('#pNom').value,MARCA:$('#pMar').value,PRESENTACION:$('#pPre2').value,CATEGORIA:$('#pCat').value,UNIDAD:$('#pUni').value,STOCK_MIN:$('#pMin').value,COSTO_REF:$('#pCref').value,MARGEN_OBJ:$('#pMarg').value,PRECIO_VENTA:stored,CONTROLA_LOTE:$('#pLot').value,CONTROLA_VENCIMIENTO:$('#pVen').value,ESTADO:$('#pEst').value,MANEJA_STOCK:$('#pMan').value,AFECTACION_IGV:$('#pAfe').value});
   S.productos=r.productos;S.listas=r.listas;paintLists();toast('Producto guardado.');renderProd();
 }
 
@@ -1364,11 +1488,29 @@ const ROLES={ADMIN:Object.keys(MODLBL),VENDEDOR:['vender','precios','stock'],ALM
 const LISTLBL={CATEGORIA:'Categorías de productos',MEDIO_PAGO:'Medios de pago',GASTO_CATEGORIA:'Categorías de gastos'};
 let cfgTab='emp';
 function renderCfg(){
-  const tabs=[['emp','Empresa e impuestos','cfg'],['ser','Series de comprobantes','cfg'],['list','Listas','cfg'],['usr','Usuarios','usr']].filter(t=>can(t[2]));
+  const tabs=[['emp','Empresa e impuestos','cfg'],['ser','Series de comprobantes','cfg'],['list','Listas','cfg'],['alm','Almacenes y rubro','cfg'],['usr','Usuarios','usr']].filter(t=>can(t[2]));
   if(!tabs.some(t=>t[0]===cfgTab))cfgTab=tabs[0][0];
   $('#v-cfg').innerHTML=`<div class="sub">${tabs.map(t=>`<button class="${t[0]===cfgTab?'on':''}" onclick="cfgTab='${t[0]}';renderCfg()">${t[1]}</button>`).join('')}</div><div id="cfgBody"></div>`;
-  ({emp:cfgEmp,ser:cfgSeries,list:cfgListas,usr:cfgUsr})[cfgTab]();
+  ({emp:cfgEmp,ser:cfgSeries,list:cfgListas,alm:cfgAlm,usr:cfgUsr})[cfgTab]();
 }
+function cfgAlm(){
+  const A=(S.alm&&S.alm.almacenes)||[],rb=(S.alm&&S.alm.rubro)||'COMERCIAL';
+  $('#cfgBody').innerHTML=`<div class="card"><h3>Tipo de negocio</h3><p class="muted">Define qué módulos ves. <b>Servicios</b> oculta Stock e Inventario y crea los ítems nuevos como servicios (sin stock). <b>Mixto</b> y <b>Comercial</b> muestran todo.</p>
+  <div class="row"><label>Rubro<select id="gRub"><option value="COMERCIAL" ${rb==='COMERCIAL'?'selected':''}>Comercial (vendo productos)</option><option value="SERVICIOS" ${rb==='SERVICIOS'?'selected':''}>Servicios</option><option value="MIXTO" ${rb==='MIXTO'?'selected':''}>Mixto (productos y servicios)</option></select></label><button class="pri" onclick="cfgRubro()">Guardar rubro</button></div></div>
+  <div class="card"><h3>Almacenes</h3><p class="muted">Con un solo almacén el sistema funciona como siempre. Al crear más, aparecen los selectores de almacén en ventas, compras, ajustes y tomas. La <b>ubicación</b> (estante, pasillo) se anota por producto dentro de cada almacén.</p>
+  <table class="t"><thead><tr><th>Almacén</th><th>Código</th><th class="num">Productos con stock</th><th class="num">Valor</th><th>Estado</th><th></th></tr></thead><tbody>${A.map(a=>`<tr><td><b>${esc(a.NOMBRE)}</b>${a.ES_PRINCIPAL?' <span class="badge b-si">PRINCIPAL</span>':''}</td><td>${esc(a.CODIGO)}</td><td class="num">${a.PRODUCTOS}</td><td class="num">${fm(a.VALOR)}</td><td>${a.ACTIVO?'Activo':'<span class="muted">Inactivo</span>'}</td><td><button onclick="editAlm('${a.ID}')">Editar</button></td></tr>`).join('')}</tbody></table>
+  <h4 id="gaT" style="margin:14px 0 4px">Nuevo almacén</h4><input type="hidden" id="gaId"><div class="grid"><label>Nombre<input id="gaNom" placeholder="Ej. TIENDA CENTRO"></label><label>Código (opcional)<input id="gaCod" maxlength="8"></label>
+  <label>¿Es el principal?<select id="gaPri"><option value="false">NO</option><option value="true">SI</option></select></label><label>Estado<select id="gaAct"><option value="true">ACTIVO</option><option value="false">INACTIVO</option></select></label></div>
+  <button class="pri" onclick="guardarAlm()">Guardar almacén</button> <button onclick="cfgAlm()">Limpiar</button></div>`;
+}
+function editAlm(id){
+  const a=S.alm.almacenes.find(x=>x.ID===id);$('#gaT').textContent='Editar almacén';$('#gaId').value=id;$('#gaNom').value=a.NOMBRE;$('#gaCod').value=a.CODIGO;$('#gaPri').value=String(a.ES_PRINCIPAL);$('#gaAct').value=String(a.ACTIVO);
+}
+async function guardarAlm(){
+  S.alm=await rpc('guardar_almacen',{p:{ID:$('#gaId').value||null,NOMBRE:$('#gaNom').value,CODIGO:$('#gaCod').value,ES_PRINCIPAL:$('#gaPri').value==='true',ACTIVO:$('#gaAct').value==='true'}});
+  toast('Almacén guardado.');await refresh();cfgAlm();
+}
+async function cfgRubro(){S.alm=await rpc('set_rubro',{p_rubro:$('#gRub').value});buildNav();toast('Rubro guardado.');cfgAlm()}
 function cfgEmp(){
   const c=S.cfg;
   $('#cfgBody').innerHTML=`<div class="card"><h3>Datos de la empresa</h3><p class="muted">Salen en la cabecera de los reportes. Para facturación electrónica son obligatorios: RUC, dirección fiscal y UBIGEO (código INEI de tu distrito, 6 dígitos).</p><div class="grid"><label class="w2">Nombre / razón social<input id="gN" value="${esc(c.EMPRESA_NOMBRE)}"></label><label>RUC<input id="gR" maxlength="11" value="${esc(c.EMPRESA_RUC)}"></label><label class="w2">Dirección<input id="gD" value="${esc(c.EMPRESA_DIRECCION)}"></label><label>Teléfono<input id="gT" value="${esc(c.EMPRESA_TELEFONO)}"></label><label class="w2">Nombre comercial (opcional)<input id="gNC" value="${esc(c.EMPRESA_COMERCIAL||'')}"></label><label>UBIGEO (6 dígitos)<input id="gUB" maxlength="6" inputmode="numeric" placeholder="150101" value="${esc(c.EMPRESA_UBIGEO||'')}"></label><label>Departamento<input id="gDP" value="${esc(c.EMPRESA_DEPARTAMENTO||'')}"></label><label>Provincia<input id="gPV" value="${esc(c.EMPRESA_PROVINCIA||'')}"></label><label>Distrito<input id="gDS" value="${esc(c.EMPRESA_DISTRITO||'')}"></label><label>Símbolo de moneda<input id="gM" value="${esc(c.MONEDA)}"></label></div></div>
@@ -1623,7 +1765,7 @@ async function repKardex(){
   const p=findProd($('#rP').value);if(!p)return toast('Selecciona un producto.',true);
   const r=await api('kardex',{productoId:p.ID_PRODUCTO,desde:$('#rD').value,hasta:$('#rH').value});
   renderRep('Kardex valorizado','Producto: '+p.CODIGO+' · '+p.NOMBRE+' ('+p.UNIDAD+') · Promedio ponderado',[
-    B.tb([{h:'Fecha',t:'d',v:k=>k.FECHA},{h:'Movimiento',v:k=>k.TIPO_MOV},{h:'Doc.',v:k=>k.DOC_REF},{h:'Lote',v:k=>k.LOTE},{h:'Vence',t:'d',v:k=>k.FECHA_VENC},{h:'Entra',t:'q',v:k=>k.ENT_CANT},{h:'C.U. ent.',t:'m',v:k=>k.ENT_COSTO_U},{h:'Sale',t:'q',v:k=>k.SAL_CANT},{h:'C.U. sal.',t:'m',v:k=>k.SAL_COSTO_U},{h:'Saldo',t:'q',v:k=>k.SALDO_CANT},{h:'C. prom.',t:'m',v:k=>k.SALDO_COSTO_PROM},{h:'Valor',t:'m',v:k=>k.SALDO_VALOR},{h:'Usuario',v:k=>k.USUARIO}],r.rows)
+    B.tb([{h:'Fecha',t:'d',v:k=>k.FECHA},{h:'Movimiento',v:k=>k.TIPO_MOV},{h:'Doc.',v:k=>k.DOC_REF},{h:'Almacén',v:k=>k.ALMACEN},{h:'Lote',v:k=>k.LOTE},{h:'Vence',t:'d',v:k=>k.FECHA_VENC},{h:'Entra',t:'q',v:k=>k.ENT_CANT},{h:'C.U. ent.',t:'m',v:k=>k.ENT_COSTO_U},{h:'Sale',t:'q',v:k=>k.SAL_CANT},{h:'C.U. sal.',t:'m',v:k=>k.SAL_COSTO_U},{h:'Saldo',t:'q',v:k=>k.SALDO_CANT},{h:'C. prom.',t:'m',v:k=>k.SALDO_COSTO_PROM},{h:'Valor',t:'m',v:k=>k.SALDO_VALOR},{h:'Usuario',v:k=>k.USUARIO}],r.rows)
   ]);
 }
 function repTomaRender(T){
