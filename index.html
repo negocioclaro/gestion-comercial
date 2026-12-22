@@ -100,6 +100,11 @@ td.box{height:26px;border:1px solid #999!important;min-width:90px}
  #repOut{position:absolute;left:0;top:0;width:100%;border:0;margin:0;padding:0}
  @page{margin:10mm;size:landscape}
 }
+#bloq{position:fixed;inset:0;background:rgba(15,30,50,.92);z-index:9999;display:none;align-items:center;justify-content:center;padding:16px}
+#bloq .box{background:#fff;border-radius:14px;max-width:460px;width:100%;padding:22px}
+#bloq h2{margin:0 0 10px;color:var(--red)}
+#licBanner{background:#fff4e0;border-bottom:2px solid var(--amb);padding:8px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:14px}
+#licBanner a{font-weight:700}
 </style>
 </head>
 <body>
@@ -107,7 +112,7 @@ td.box{height:26px;border:1px solid #999!important;min-width:90px}
 
 <div id="login"><div class="box">
   <h2 id="lApp"></h2><div class="muted" id="lLema"></div>
-  <div class="sub" id="lTabs"><button data-m="in" class="on">Ingresar</button><button data-m="up">Crear mi empresa</button><button data-m="inv">Tengo una invitación</button></div>
+  <div class="sub" id="lTabs"><button data-m="in" class="on">Ingresar</button><button data-m="inv">Tengo una invitación</button></div>
   <div id="lSetup" class="warnbox" style="display:none"></div>
   <div id="lHint" class="muted" style="margin-top:8px"></div>
   <div id="lCred">
@@ -148,6 +153,7 @@ td.box{height:26px;border:1px solid #999!important;min-width:90px}
   <section id="v-equi" class="view"></section>
   <section id="v-rep" class="view"></section>
   <section id="v-cfg" class="view"></section>
+  <section id="v-lic" class="view"></section>
 </main>
 <datalist id="dlProd"></datalist><datalist id="dlCat"></datalist>
 <div id="toast"></div>
@@ -155,8 +161,8 @@ td.box{height:26px;border:1px solid #999!important;min-width:90px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* ============ CONEXIÓN: pega aquí los 2 datos de tu proyecto de Supabase ============ */
-const SB_URL='https://vdoeyqpoqhqgtyxogyiz.supabase.co';          // ej. https://abcdxyz.supabase.co
-const SB_KEY='sb_publishable_P9HtSr0trFvItuDj6sbk0w_ckFdcp0g';    // la clave 'publishable' (o 'anon'). NUNCA la 'secret' ni la 'service_role'
+const SB_URL='PEGA_AQUI_TU_PROJECT_URL';          // ej. https://abcdxyz.supabase.co
+const SB_KEY='PEGA_AQUI_TU_CLAVE_PUBLISHABLE';    // la clave 'publishable' (o 'anon'). NUNCA la 'secret' ni la 'service_role'
 /* ============ BASE ============ */
 /** Nombre comercial del sistema: cámbialo aquí y se actualiza en toda la app. */
 const APP_NOMBRE='NegocioClaro';
@@ -357,26 +363,20 @@ async function iniciar(session){
   if(S.iniciando||!session)return;S.iniciando=true;
   try{
     S.email=session.user.email||'';
-    let r;
-    try{r=await rpc('bootstrap')}
-    catch(e){
-      if(!/no pertenece|no está activo/i.test(String(e.message)))throw e;
-      let ok=false;
-      try{ok=await rpc('aceptar_invitacion')}catch(_){}
-      if(!ok){
-        const pd=getPend();
-        if(pd&&pd.mail===S.email.toLowerCase()){
-          try{await rpc('crear_empresa',{p_nombre:pd.n,p_ruc:pd.r,p_regimen:pd.g});ok=true;store.del('pend')}
-          catch(er){S.iniciando=false;lmode('ob');$('#login').style.display='flex';$('#lEmp').value=pd.n;$('#lRuc').value=pd.r;$('#lReg').value=pd.g;setLMsg(msgErr(er));return}
-        }
-      }
-      if(!ok){S.iniciando=false;$('#login').style.display='flex';lmode('ob');setLMsg('Si esperabas una invitación, pide a tu administrador que invite el correo '+S.email+'.',true);return}
-      r=await rpc('bootstrap');
+    S.hoy=ymd(new Date());
+    let lic=await rpc('mi_licencia');S.sa=!!lic.es_superadmin;
+    if(lic.estado==='SIN_EMPRESA'){try{await rpc('aceptar_invitacion')}catch(_){}lic=await rpc('mi_licencia');S.sa=!!lic.es_superadmin}
+    S.lic=lic;
+    if(lic.estado!=='OK'&&lic.estado!=='POR_VENCER'){
+      S.iniciando=false;
+      if(S.sa){await LIC.soloAdmin(lic);return}
+      LIC.bloqueo(lic);return;
     }
+    const r=await rpc('bootstrap');
     Object.assign(S,r);await empId();
     paintHeader();paintLists();$('#login').style.display='none';
     buildNav();buildDoc('V');buildDoc('C');initDoc('V');initDoc('C');
-    show(firstView());
+    show(firstView());LIC.banner(lic);
   }catch(e){
     const m=msgErr(e);S.iniciando=false;
     showLogin(m==='SESION_EXPIRADA'?'Tu sesión expiró. Ingresa de nuevo.':m);
@@ -414,8 +414,164 @@ if(sb){
 }else showLogin('');
 
 /* ============ NAV ============ */
-const VIEWS=[['dash','Resumen'],['vender','Vender'],['comprar','Comprar'],['precios','Precios'],['stock','Stock'],['inv','Inventario'],['prod','Productos'],['terc','Clientes / Proveedores'],['equi','Punto de equilibrio'],['rep','Reportes'],['cfg','Configuración']];
-const vOk=v=>v==='cfg'?(can('cfg')||can('usr')):can(v);
+/* ============ LICENCIAS Y PANEL DEL PROPIETARIO ============ */
+const LIC={
+  lista:[],sel:null,
+  est:{OK:['b-si','VIGENTE'],POR_VENCER:['b-no','POR VENCER'],VENCIDA:['b-bajo','VENCIDA'],DESHABILITADA:['b-an','DESHABILITADA']},
+  wa(c){const n=String((c&&c.whatsapp)||'').replace(/\D/g,'');return n?'https://wa.me/'+(n.length<=9?'51'+n:n):''},
+  contactoHtml(c){
+    c=c||{};const w=LIC.wa(c);
+    return (c.mensaje?'<p>'+esc(c.mensaje)+'</p>':'')+'<p>'+(c.nombre?'<b>'+esc(c.nombre)+'</b><br>':'')
+      +(c.whatsapp?'WhatsApp: '+(w?'<a href="'+w+'" target="_blank" rel="noopener">'+esc(c.whatsapp)+'</a>':esc(c.whatsapp))+'<br>':'')
+      +(c.email?'Correo: <a href="mailto:'+esc(c.email)+'">'+esc(c.email)+'</a>':'')+'</p>';
+  },
+  bloqueo(lic){
+    const t={VENCIDA:['Tu licencia venció','Venció el '+fd(lic.vence)+'. Para seguir usando el sistema, comunícate con soporte para renovarla. Tu información está guardada y no se pierde.'],
+      DESHABILITADA:['Cuenta deshabilitada','Tu cuenta está deshabilitada temporalmente. Comunícate con soporte para reactivarla.'],
+      USUARIO_INACTIVO:['Usuario deshabilitado','Tu usuario fue deshabilitado por el administrador de tu empresa.'],
+      SIN_EMPRESA:['Cuenta sin empresa asignada','Tu cuenta todavía no tiene una empresa. Si esperabas una invitación, pide a tu administrador que invite el correo '+esc(S.email)+'. Si compraste el sistema, comunícate con soporte.']}[lic.estado]||['Acceso no disponible','Comunícate con soporte.'];
+    $('#login').style.display='none';
+    let d=$('#bloq');if(!d){d=document.createElement('div');d.id='bloq';document.body.appendChild(d)}
+    d.innerHTML='<div class="box"><h2>'+t[0]+'</h2><div class="warnbox">'+t[1]+'</div>'+LIC.contactoHtml(lic.contacto)+'<button class="pri" onclick="logout()">Salir</button></div>';
+    d.style.display='flex';
+  },
+  banner(lic){
+    const old=$('#licBanner');if(old)old.remove();
+    if(lic.estado!=='POR_VENCER'||store.get('licOcultar')===S.hoy)return;
+    const b=document.createElement('div');b.id='licBanner';
+    const w=LIC.wa(lic.contacto);
+    b.innerHTML='<span>⚠ <b>Tu licencia '+(lic.dias===0?'vence HOY':lic.dias===1?'vence mañana':'vence en '+lic.dias+' días')+'</b> ('+fd(lic.vence)+'). Comunícate con soporte para renovarla'
+      +(lic.contacto&&lic.contacto.nombre?' · '+esc(lic.contacto.nombre):'')+(w?' · <a href="'+w+'" target="_blank" rel="noopener">WhatsApp</a>':'')
+      +(lic.contacto&&lic.contacto.email?' · <a href="mailto:'+esc(lic.contacto.email)+'">'+esc(lic.contacto.email)+'</a>':'')+'</span><button onclick="store.set(\'licOcultar\',S.hoy);this.parentNode.remove()">Entendido</button>';
+    $('#nav').insertAdjacentElement('afterend',b);
+  },
+  async adm(fn,args){busy(1);try{return await rpc(fn,args)}catch(e){toast(msgErr(e),true);throw e}finally{busy(-1)}},
+  async fe(accion,extra){busy(1);try{return await FE.call(accion,extra)}catch(e){toast(e.message,true);throw e}finally{busy(-1)}},
+  sumar(base,meses){
+    const hoy=S.hoy,b=(base&&base>hoy)?base:hoy;const d=new Date(b+'T12:00:00');
+    const dia=d.getDate();d.setMonth(d.getMonth()+meses);if(d.getDate()<dia)d.setDate(0);return ymd(d);
+  },
+  async render(){
+    const v=$('#v-lic');
+    v.innerHTML='<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">Clientes y licencias</h3><div><input id="liQ" placeholder="Buscar cliente…" oninput="LIC.pintar()" style="width:200px"> <button class="pri" onclick="LIC.nuevo()">+ Nuevo cliente</button></div></div><div id="liRes" class="muted" style="margin-top:8px"></div><div id="liTab" style="overflow:auto;margin-top:8px"></div></div><div id="liDet"></div><div id="liPlat"></div>';
+    await LIC.cargar();LIC.plataforma();
+  },
+  async cargar(){LIC.lista=await LIC.adm('admin_listar');LIC.pintar()},
+  pintar(){
+    const q=($('#liQ')?$('#liQ').value:'').toLowerCase(),L=LIC.lista.filter(x=>!q||(x.NOMBRE+' '+x.RUC+' '+(x.ADMIN_EMAIL||'')).toLowerCase().includes(q));
+    const c=k=>LIC.lista.filter(x=>x.ESTADO===k).length;
+    $('#liRes').innerHTML=LIC.lista.length+' empresa(s) · <span class="mg-ok">'+c('OK')+' vigentes</span> · <span style="color:var(--amb);font-weight:600">'+c('POR_VENCER')+' por vencer</span> · <span class="mg-bad">'+c('VENCIDA')+' vencidas</span> · '+c('DESHABILITADA')+' deshabilitadas';
+    $('#liTab').innerHTML=L.length?'<table class="t"><thead><tr><th>Empresa</th><th>Administrador</th><th>Plan</th><th>Vence</th><th>Estado</th><th>Facturación</th><th></th></tr></thead><tbody>'
+      +L.map(x=>{const e=LIC.est[x.ESTADO]||['b-an',x.ESTADO],i=LIC.lista.indexOf(x);
+        return '<tr><td><b>'+esc(x.NOMBRE)+'</b><br><small class="muted">'+(x.RUC?'RUC '+esc(x.RUC)+' · ':'')+esc(x.REGIMEN)+'</small></td><td>'+esc(x.ADMIN_EMAIL||'—')+'<br><small class="muted">'+x.USUARIOS+' usuario(s)</small></td><td>'+esc(x.PLAN)+'</td>'
+        +'<td>'+(x.VENCE?fd(x.VENCE)+'<br><small class="muted">'+(x.DIAS<0?'hace '+(-x.DIAS)+' d':x.DIAS===0?'hoy':'en '+x.DIAS+' d')+'</small>':'<small class="muted">Sin vencimiento</small>')+'</td>'
+        +'<td><span class="badge '+e[0]+'">'+e[1]+'</span></td><td>'+(x.FE_ACTIVA?'<span class="badge b-si">'+esc(x.FE_AMBIENTE)+'</span>':'<small class="muted">No</small>')+'</td>'
+        +'<td style="white-space:nowrap"><button onclick="LIC.editar('+i+')">Licencia</button> <button onclick="LIC.toggle('+i+')">'+(x.ACTIVA?'Deshabilitar':'Habilitar')+'</button> <button onclick="LIC.clave('+i+')">Clave</button> <button onclick="LIC.fact('+i+')">Facturación</button> <button onclick="LIC.limpiar('+i+')">Limpiar datos</button></td></tr>'}).join('')+'</tbody></table>'
+      :'<div class="muted">No hay clientes todavía. Crea el primero con «+ Nuevo cliente».</div>';
+  },
+  det(h){const d=$('#liDet');d.innerHTML=h;d.scrollIntoView({behavior:'smooth',block:'start'})},
+  cerrar(){$('#liDet').innerHTML=''},
+  genClave(){const a='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';const r=crypto.getRandomValues(new Uint32Array(10));r.forEach(n=>s+=a[n%a.length]);return s},
+  nuevo(){
+    LIC.det('<div class="card"><h3>Nuevo cliente</h3><div class="grid"><label class="w2">Nombre de la empresa<input id="nNom"></label><label>RUC<input id="nRuc" maxlength="11" inputmode="numeric"></label>'
+      +'<label>Régimen<select id="nReg"><option value="RUS">Nuevo RUS</option><option value="RER">RER</option><option value="MYPE TRIBUTARIO">MYPE Tributario</option><option value="REGIMEN GENERAL">Régimen General</option></select></label>'
+      +'<label class="w2">Correo del cliente (será su usuario)<input id="nMail" type="email" autocapitalize="off"></label><label>Contraseña inicial<input id="nPw" value="'+LIC.genClave()+'"></label>'
+      +'<label>Plan<select id="nPlan"><option>PRUEBA</option><option>MENSUAL</option><option>TRIMESTRAL</option><option>SEMESTRAL</option><option>ANUAL</option><option>ESPECIAL</option></select></label>'
+      +'<label>Vence el<input type="date" id="nVence" value="'+LIC.sumar('',1)+'"></label></div>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'+[[1,'1 mes'],[3,'3 meses'],[6,'6 meses'],[12,'12 meses']].map(m=>'<button onclick="$(\'#nVence\').value=LIC.sumar(\'\','+m[0]+')">Vence en '+m[1]+'</button>').join('')+'</div>'
+      +'<button class="pri" onclick="LIC.crear()">Crear cliente</button> <button onclick="LIC.cerrar()">Cancelar</button><div id="nMsg" style="margin-top:10px"></div></div>');
+  },
+  async crear(){
+    const b={nombre:$('#nNom').value.trim(),ruc:$('#nRuc').value.trim(),regimen:$('#nReg').value,email:$('#nMail').value.trim(),password:$('#nPw').value,plan:$('#nPlan').value,hasta:$('#nVence').value};
+    if(!b.nombre||!b.email||!b.password)return toast('Completa nombre, correo y contraseña.',true);
+    try{await LIC.fe('admin_crear_cliente',b)}catch(e){return}
+    const txt='Sistema: '+location.href.split('#')[0].split('?')[0]+'\nUsuario: '+b.email+'\nContraseña: '+b.password+'\nLicencia hasta: '+fd(b.hasta);
+    $('#nMsg').innerHTML='<div class="warnbox" style="border-color:var(--grn);background:#e8f6ee"><b>Cliente creado.</b> Entrega estos datos (la contraseña no se vuelve a mostrar):<pre style="white-space:pre-wrap;margin:6px 0">'+esc(txt)+'</pre><button onclick="navigator.clipboard.writeText(this.dataset.t);toast(\'Copiado.\')" data-t="'+esc(txt)+'">Copiar</button></div>';
+    toast('Cliente creado.');LIC.cargar();
+  },
+  editar(i){
+    const x=LIC.lista[i];LIC.sel=x;
+    LIC.det('<div class="card"><h3>Licencia de '+esc(x.NOMBRE)+'</h3><div class="grid"><label class="w2">Nombre<input id="eNom" value="'+esc(x.NOMBRE)+'"></label><label>RUC<input id="eRuc" maxlength="11" value="'+esc(x.RUC)+'"></label>'
+      +'<label>Régimen<select id="eReg">'+opts(['RUS','RER','MYPE TRIBUTARIO','REGIMEN GENERAL'],x.REGIMEN)+'</select></label>'
+      +'<label>Plan<select id="ePlan">'+opts(['PRUEBA','MENSUAL','TRIMESTRAL','SEMESTRAL','ANUAL','ESPECIAL'],x.PLAN)+'</select></label>'
+      +'<label>Vence el<input type="date" id="eVence" value="'+esc(x.VENCE||'')+'"></label><label class="w2">Notas internas (solo tú las ves)<input id="eNotas" value="'+esc(x.NOTAS||'')+'"></label></div>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><span class="muted">Renovar desde la fecha de vencimiento (o desde hoy si ya venció):</span>'
+      +[[1,'+1 mes'],[3,'+3 meses'],[6,'+6 meses'],[12,'+12 meses']].map(m=>'<button onclick="$(\'#eVence\').value=LIC.sumar(LIC.sel.VENCE,'+m[0]+')">'+m[1]+'</button>').join('')
+      +'<button onclick="$(\'#eVence\').value=\'\'">Sin vencimiento</button></div>'
+      +'<button class="pri" onclick="LIC.guardar()">Guardar</button> <button onclick="LIC.hist()">Ver historial</button> <button onclick="LIC.cerrar()">Cerrar</button><div id="eHist"></div></div>');
+  },
+  async guardar(){
+    const x=LIC.sel;
+    try{await LIC.adm('admin_actualizar',{p:{empresa_id:x.ID,nombre:$('#eNom').value,ruc:$('#eRuc').value,regimen:$('#eReg').value,plan:$('#ePlan').value,suscripcion_hasta:$('#eVence').value,notas:$('#eNotas').value}})}catch(e){return}
+    toast('Licencia guardada.');LIC.cerrar();LIC.cargar();
+  },
+  async hist(){
+    const h=await LIC.adm('admin_historial',{p_empresa:LIC.sel.ID});
+    $('#eHist').innerHTML=h.length?'<table class="t" style="margin-top:10px"><tbody>'+h.map(r=>'<tr><td>'+esc(r.FECHA)+'</td><td>'+esc(r.ACCION)+'</td><td>'+esc(r.DETALLE)+'</td></tr>').join('')+'</tbody></table>':'<div class="muted">Sin movimientos.</div>';
+  },
+  async toggle(i){
+    const x=LIC.lista[i],n=!x.ACTIVA;
+    if(!confirm((n?'¿Habilitar ':'¿Deshabilitar ')+x.NOMBRE+'?'+(n?'':'\nSus usuarios no podrán entrar hasta que la habilites de nuevo (la información no se borra).')))return;
+    try{await LIC.adm('admin_actualizar',{p:{empresa_id:x.ID,activa:n}})}catch(e){return}
+    toast(n?'Empresa habilitada.':'Empresa deshabilitada.');LIC.cargar();
+  },
+  clave(i){
+    const x=LIC.lista[i];LIC.sel=x;
+    LIC.det('<div class="card"><h3>Restablecer contraseña · '+esc(x.NOMBRE)+'</h3><p class="muted">Cambia la contraseña del administrador ('+esc(x.ADMIN_EMAIL||'—')+'). Entrégasela al cliente por un medio seguro.</p><div class="grid"><label>Nueva contraseña (mín. 8)<input id="cPw" value="'+LIC.genClave()+'"></label></div><button class="pri" onclick="LIC.aplicarClave()">Cambiar contraseña</button> <button onclick="LIC.cerrar()">Cancelar</button><div id="cMsg"></div></div>');
+  },
+  async aplicarClave(){
+    const p=$('#cPw').value;try{await LIC.fe('admin_reset_clave',{empresa_id:LIC.sel.ID,password:p})}catch(e){return}
+    $('#cMsg').innerHTML='<div class="warnbox" style="border-color:var(--grn);background:#e8f6ee">Contraseña cambiada. Usuario: <b>'+esc(LIC.sel.ADMIN_EMAIL)+'</b> · Nueva contraseña: <b>'+esc(p)+'</b></div>';toast('Contraseña cambiada.');
+  },
+  fact(i){
+    const x=LIC.lista[i];LIC.sel=x;
+    LIC.det('<div class="card"><h3>Facturación electrónica · '+esc(x.NOMBRE)+'</h3><p class="muted">Estado: '+(x.FE_ACTIVA?'<b>ACTIVA</b> en '+esc(x.FE_AMBIENTE):'no activada')+(x.CERT?' · certificado vence '+fd(x.CERT):'')+'. Requiere RUC de 11 dígitos'+(x.RUC?' (tiene '+esc(x.RUC)+')':' (esta empresa aún no lo tiene: edítalo en «Licencia»)')+', dirección fiscal y UBIGEO (los llena el cliente en Configuración).</p>'
+      +'<div class="grid"><label>Ambiente<select id="fAmb" onchange="$(\'#fProd\').style.display=this.value===\'PRODUCCION\'?\'\':\'none\'"><option value="BETA">BETA (pruebas, certificado automático)</option><option value="PRODUCCION">PRODUCCIÓN (certificado real)</option></select></label></div>'
+      +'<div id="fProd" style="display:none"><div class="grid"><label>Usuario SOL secundario<input id="fUs" autocomplete="off"></label><label>Clave SOL<input id="fCl" type="password" autocomplete="new-password"></label><label>Certificado (.pfx / .p12)<input id="fPfx" type="file" accept=".pfx,.p12"></label><label>Clave del certificado<input id="fPc" type="password" autocomplete="new-password"></label></div></div>'
+      +'<button class="pri" onclick="LIC.aplicarFE()">'+(x.FE_ACTIVA?'Reconfigurar':'Activar')+' facturación</button> '+(x.FE_ACTIVA?'<button onclick="LIC.apagarFE()">Desactivar</button> ':'')+'<button onclick="LIC.cerrar()">Cancelar</button><div id="fMsg"></div></div>');
+  },
+  async aplicarFE(){
+    const b={empresa_id:LIC.sel.ID,ambiente:$('#fAmb').value};
+    if(b.ambiente==='PRODUCCION'){
+      b.usuario_sol=$('#fUs').value.trim();b.clave_sol=$('#fCl').value;b.pfx_clave=$('#fPc').value;
+      const f=$('#fPfx').files[0];if(!f)return toast('Selecciona el certificado .pfx.',true);
+      b.pfx_base64=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=ko;r.readAsDataURL(f)});
+      if(!confirm('Vas a activar PRODUCCIÓN: los comprobantes tendrán validez tributaria. ¿Continuar?'))return;
+    }
+    let r;try{r=await LIC.fe('admin_fe',b)}catch(e){return}
+    $('#fMsg').innerHTML='<div class="warnbox" style="border-color:var(--grn);background:#e8f6ee">Facturación activada en '+esc(r.ambiente)+'. Certificado: '+esc(r.certificado)+' (vence '+fd(r.vence)+').</div>';LIC.cargar();
+  },
+  async apagarFE(){try{await LIC.adm('admin_actualizar',{p:{empresa_id:LIC.sel.ID,fe_activa:false}})}catch(e){return}toast('Facturación desactivada.');LIC.cerrar();LIC.cargar()},
+  limpiar(i){
+    const x=LIC.lista[i];LIC.sel=x;
+    const M=[['MOVIMIENTOS','Ventas, compras, kardex y stock','Deja todos los productos con stock 0 y reinicia la numeración de ventas/compras.'],['GASTOS','Gastos',''],['TOMAS','Tomas de inventario',''],['PRODUCTOS','Productos','Incluye también ventas, compras, kardex y tomas (dependen de los productos).'],['TERCEROS','Clientes y proveedores','Conserva «CLIENTES VARIOS» y «PROVEEDORES VARIOS». Incluye ventas y compras.'],['SERIES','Reiniciar correlativos de series (F001, B001…)','Solo en pruebas.'],['TODO','TODO lo anterior','Deja la empresa como recién creada (se conservan usuarios, configuración y series).']];
+    LIC.det('<div class="card" style="border-color:var(--red)"><h3 style="color:var(--red)">Limpiar datos · '+esc(x.NOMBRE)+'</h3><div class="warnbox"><b>Esta acción no se puede deshacer.</b> Usuarios, configuración y certificado no se tocan. En PRODUCCIÓN no se permite borrar comprobantes ya enviados a SUNAT.</div>'
+      +M.map(m=>'<label style="display:block;margin:6px 0"><input type="checkbox" class="lm" value="'+m[0]+'"> <b>'+m[1]+'</b>'+(m[2]?'<br><small class="muted">'+m[2]+'</small>':'')+'</label>').join('')
+      +'<label style="margin-top:10px">Para confirmar escribe el nombre exacto de la empresa: <b>'+esc(x.NOMBRE)+'</b><input id="lConf" autocomplete="off"></label><button style="background:var(--red);border-color:var(--red);color:#fff;margin-top:8px" onclick="LIC.aplicarLimpieza()">Borrar datos seleccionados</button> <button onclick="LIC.cerrar()">Cancelar</button><div id="lRes2"></div></div>');
+  },
+  async aplicarLimpieza(){
+    const m=$$('.lm:checked').map(i=>i.value);if(!m.length)return toast('Marca qué módulos limpiar.',true);
+    if(!confirm('¿Seguro? Se borrarán datos de '+LIC.sel.NOMBRE+': '+m.join(', ')))return;
+    let r;try{r=await LIC.adm('admin_limpiar',{p_empresa:LIC.sel.ID,p_modulos:m,p_confirmar:$('#lConf').value})}catch(e){return}
+    $('#lRes2').innerHTML='<div class="warnbox" style="border-color:var(--grn);background:#e8f6ee">Listo. Registros borrados: '+Object.entries(r).map(([k,v])=>esc(k)+': '+esc(v)).join(' · ')+'</div>';toast('Datos limpiados.');
+  },
+  async plataforma(){
+    const p=await LIC.adm('admin_plataforma',{p:null});
+    $('#liPlat').innerHTML='<div class="card"><h3>Datos de contacto que verán tus clientes</h3><p class="muted">Aparecen en el aviso de vencimiento y cuando una licencia está vencida o deshabilitada.</p><div class="grid"><label>Tu nombre o empresa<input id="pN" value="'+esc(p.soporte_nombre)+'"></label><label>WhatsApp<input id="pW" value="'+esc(p.soporte_whatsapp)+'" placeholder="987654321"></label><label>Correo de soporte<input id="pE" value="'+esc(p.soporte_email)+'"></label><label>Avisar desde (días antes)<input type="number" min="1" max="60" id="pD" value="'+esc(p.dias_aviso)+'"></label><label class="w3">Mensaje<input id="pM" value="'+esc(p.mensaje)+'"></label></div><button class="pri" onclick="LIC.guardarPlat()">Guardar contacto</button></div>';
+  },
+  async guardarPlat(){
+    try{await LIC.adm('admin_plataforma',{p:{soporte_nombre:$('#pN').value,soporte_whatsapp:$('#pW').value,soporte_email:$('#pE').value,dias_aviso:$('#pD').value,mensaje:$('#pM').value}})}catch(e){return}
+    toast('Contacto guardado.');
+  },
+  async soloAdmin(lic){
+    S.user={NOMBRE:S.email,ROL:'PROPIETARIO',MODULOS:[]};S.cfg={EMPRESA_NOMBRE:'PANEL DEL PROPIETARIO',MONEDA:'S/'};S.hoy=ymd(new Date());
+    $('#empNombre').textContent='PANEL DEL PROPIETARIO';$('#empRuc').textContent='';$('#appBrand').textContent=APP_NOMBRE.toUpperCase();
+    $('#login').style.display='none';buildNav();show('lic');
+  }
+};
+
+const VIEWS=[['dash','Resumen'],['vender','Vender'],['comprar','Comprar'],['precios','Precios'],['stock','Stock'],['inv','Inventario'],['prod','Productos'],['terc','Clientes / Proveedores'],['equi','Punto de equilibrio'],['rep','Reportes'],['cfg','Configuración'],['lic','Licencias']];
+const vOk=v=>v==='lic'?!!S.sa:v==='cfg'?(can('cfg')||can('usr')):can(v);
 function buildNav(){
   $('#nav').innerHTML=VIEWS.filter(v=>vOk(v[0])).map(v=>`<button data-v="${v[0]}">${v[1]}</button>`).join('');
   $('#user').textContent=S.user.NOMBRE+' · '+S.user.ROL;
@@ -426,7 +582,7 @@ function show(v){
   $('main').classList.toggle('wide',v==='dash');
   $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   $$('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
-  ({dash:loadDash,vender:()=>{initDoc('V');loadDocs('V')},comprar:()=>{initDoc('C');loadDocs('C')},precios:renderPrecios,stock:()=>stkShow(stkCur),inv:()=>invShow(invCur),prod:renderProd,terc:renderTerc,equi:renderEqui,rep:renderRepUI,cfg:renderCfg})[v]();
+  ({dash:loadDash,vender:()=>{initDoc('V');loadDocs('V')},comprar:()=>{initDoc('C');loadDocs('C')},precios:renderPrecios,stock:()=>stkShow(stkCur),inv:()=>invShow(invCur),prod:renderProd,terc:renderTerc,equi:renderEqui,rep:renderRepUI,cfg:renderCfg,lic:()=>LIC.render()})[v]();
 }
 async function refresh(){
   const r=await api('bootstrap');Object.assign(S,r);paintHeader();paintLists();
