@@ -228,6 +228,19 @@ table.t tbody tr:hover td{background:#f8fffe}
 @media(max-width:900px){#login .lleft{display:none}#login .lwrap{display:block}#login .box{margin:0 auto;padding:26px 22px}#login .box::before{content:attr(data-brand);display:block;text-align:center;font-weight:800;font-size:22px;color:var(--navy);margin-bottom:16px;letter-spacing:.4px}}
 @media(max-width:760px){header#top{height:auto;padding:10px 14px;flex-wrap:wrap}header#top .vsep{display:none}#v-dash .hero h2{font-size:22px}#v-dash .hbig{width:56px;height:56px}#v-dash .hbig svg{width:32px;height:32px}}
 }
+@media screen and (max-height:860px){
+#login{padding:12px}
+#login .lbrand{margin-bottom:22px}#login .lbrand>svg{width:46px;height:46px}#login #lApp{font-size:26px}
+#login .lleft h1{font-size:clamp(24px,2.8vw,34px);margin-bottom:20px}
+#login .lfeat li{padding:9px 12px}#login .lmini{display:none}
+#login .box{padding:22px 28px 18px}
+#login #lHint{margin:14px 0 0!important}#login label{margin:10px 0 0}
+#login input,#login select{height:44px;margin-top:5px}#login .eye{height:44px;top:5px}
+#login #lBtn{height:46px;margin-top:16px!important}#login .lfoot{margin-top:12px;padding-top:10px}
+}
+@media screen and (max-height:640px){#login .lfeat{display:none}#login .lleft h1{margin-bottom:0}}
+#v-dash .hero{padding:12px 18px;margin-bottom:10px}#v-dash .kpis{margin-bottom:10px}
+@media screen and (max-height:800px){#v-dash .kpi{padding:10px 14px}#v-dash .kpi b{font-size:22px;margin:4px 0 0}#v-dash .kpi small{min-height:0}#v-dash .hc{padding:9px 14px}#v-dash .hc b{font-size:21px}}
 
 #bloq{position:fixed;inset:0;background:rgba(15,30,50,.92);z-index:9999;display:none;align-items:center;justify-content:center;padding:16px}
 #bloq .box{background:#fff;border-radius:14px;max-width:460px;width:100%;padding:22px}
@@ -298,8 +311,8 @@ table.t tbody tr:hover td{background:#f8fffe}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* ============ CONEXIÓN: pega aquí los 2 datos de tu proyecto de Supabase ============ */
-const SB_URL='https://vdoeyqpoqhqgtyxogyiz.supabase.co';          // ej. https://abcdxyz.supabase.co
-const SB_KEY='sb_publishable_P9HtSr0trFvItuDj6sbk0w_ckFdcp0g';    // la clave 'publishable' (o 'anon'). NUNCA la 'secret' ni la 'service_role'
+const SB_URL='PEGA_AQUI_TU_PROJECT_URL';          // ej. https://abcdxyz.supabase.co
+const SB_KEY='PEGA_AQUI_TU_CLAVE_PUBLISHABLE';    // la clave 'publishable' (o 'anon'). NUNCA la 'secret' ni la 'service_role'
 /* ============ BASE ============ */
 /** Nombre comercial del sistema: cámbialo aquí y se actualiza en toda la app. */
 const APP_NOMBRE='NegocioClaro';
@@ -729,7 +742,7 @@ function buildNav(){
 const firstView=()=>(VIEWS.find(v=>vOk(v[0]))||['dash'])[0];
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
 function show(v){
-  $('main').classList.toggle('wide',v==='dash');
+  $('main').classList.toggle('wide',v==='dash');document.documentElement.style.overflowY=(v==='dash'&&window.innerHeight>=600)?'hidden':'';
   $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   $$('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
   ({dash:loadDash,vender:()=>{initDoc('V');loadDocs('V')},comprar:()=>{initDoc('C');loadDocs('C')},precios:renderPrecios,stock:()=>stkShow(stkCur),inv:()=>invShow(invCur),prod:renderProd,terc:renderTerc,equi:renderEqui,rep:renderRepUI,cfg:renderCfg,lic:()=>LIC.render()})[v]();
@@ -799,9 +812,9 @@ let DASHD=null;
 function fitDash(){
   const v=$('#v-dash');if(!v.classList.contains('on')||!DASHD)return;
   const top=v.getBoundingClientRect().top+window.scrollY;
-  v.style.height=Math.max(430,window.innerHeight-top-14)+'px';
+  v.style.height=Math.max(260,window.innerHeight-top-12)+'px';document.documentElement.style.overflowY=window.innerHeight>=600?'hidden':'';
   const b=$('#chartBox');if(!b)return;
-  b.innerHTML=chartMeses(DASHD.serieMensual,Math.max(300,b.clientWidth),Math.max(150,b.clientHeight));
+  b.innerHTML=chartMeses(DASHD.serieMensual,Math.max(300,b.clientWidth),Math.max(110,b.clientHeight));
 }
 window.addEventListener('resize',()=>{clearTimeout(fitDash.h);fitDash.h=setTimeout(fitDash,80)});
 function chartMeses(sr,W,H){
@@ -843,7 +856,7 @@ function loteMode(K){
 function buildDoc(K){
   const v=K==='V',p=v?'v':'c';
   $('#v-'+(v?'vender':'comprar')).innerHTML=`
-  <div class="card"><h3>${v?'Registrar venta':'Registrar compra'}</h3>
+  <div class="card">
    <div id="${p}NpBan" class="npban" style="display:none"><b>NOTA DE PEDIDO</b> · documento interno, no es comprobante de pago ni se envía a SUNAT. <a onclick="toggleNP('${K}')">Volver a comprobante</a></div>
    <div class="grid">
     <label>Fecha<input type="date" id="${p}Fecha"></label>
