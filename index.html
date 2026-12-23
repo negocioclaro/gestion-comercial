@@ -792,7 +792,7 @@ async function loadDash(){
      :`<small>Punto de equilibrio · meta diaria</small><b>¡Meta lograda!</b><div class="bar"><div style="width:100%"></div></div><i>Superaste ${fm(E.puntoEquilibrio)}: lo que vendas ahora es <b>ganancia</b> (utilidad neta ${fm(E.utilidadNeta)}).</i>`;
   }else eqc=`<small>Punto de equilibrio · meta diaria</small><b>—</b><i>Registra tus costos fijos${can('equi')?' en <u>Punto de equilibrio</u>':''} para saber cuánto vender por día.</i>`;
   const eqCard=(E!==null||can('equi'))?`<div class="hc hc-eq" ${can('equi')?`onclick="show('equi')"`:''}><span class="hic">${I('target')}</span>${eqc}</div>`:'';
-  $('#v-dash').innerHTML=`<div class="hero"><div class="hl"><span class="hbig">${I('bars')}</span><div><h2>Hola, ${esc(nom)}</h2><p>${fecha} </p></div></div>
+  $('#v-dash').innerHTML=`<div class="hero"><div class="hl"><span class="hbig">${I('bars')}</span><div><h2>Hola, ${esc(nom)}</h2><p>${fecha} · Panel de control</p></div></div>
    <div class="hs"><div class="hc hc-g"><span class="hic">${I('doc')}</span><small>Ventas del mes</small><b>${fm(d.ventasMes)}</b><i><span class="pill">${ch(cur.ventas,prv.ventas)}</span> vs. anterior</i>${bar(d.ventasMes,d.limiteRus)}</div>
    <div class="hc hc-b"><span class="hic">${I('cart')}</span><small>Compras del mes</small><b>${fm(d.comprasMes)}</b><i><span class="pill">${ch(cur.compras,prv.compras)}</span> vs. anterior</i>${bar(d.comprasMes,d.limiteRus)}</div>
    <div class="hc hc-m"><span class="hic">${I('trend')}</span><small>Utilidad bruta</small><b>${fm(d.utilidadMes)}</b><i>${mgn}% margen</i></div>
