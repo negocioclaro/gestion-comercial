@@ -264,7 +264,7 @@ table.t tbody tr:hover td{background:#f8fffe}
   <div id="lSetup" class="warnbox" style="display:none"></div>
   <div id="lHint" class="muted" style="margin-top:8px"></div>
   <div id="lCred">
-    <label>Correo electrónico<input id="lMail" type="email" autocomplete="username" autocapitalize="off"></label>
+    <label id="lMailL">Usuario o correo<input id="lMail" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Tu usuario"></label>
     <label>Contraseña<span class="pw"><input id="lPin" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doAuth()"><button type="button" class="eye" tabindex="-1" onclick="eyeT('lPin')" title="Mostrar u ocultar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg></button></span></label>
     <label id="lPin2w">Repite la contraseña<span class="pw"><input id="lPin2" type="password" autocomplete="new-password" onkeydown="if(event.key==='Enter')doAuth()"><button type="button" class="eye" tabindex="-1" onclick="eyeT('lPin2')" title="Mostrar u ocultar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg></button></span></label>
   </div>
@@ -311,12 +311,14 @@ table.t tbody tr:hover td{background:#f8fffe}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* ============ CONEXIÓN: pega aquí los 2 datos de tu proyecto de Supabase ============ */
-const SB_URL='https://vdoeyqpoqhqgtyxogyiz.supabase.co';          // ej. https://abcdxyz.supabase.co
-const SB_KEY='sb_publishable_P9HtSr0trFvItuDj6sbk0w_ckFdcp0g';    // la clave 'publishable' (o 'anon'). NUNCA la 'secret' ni la 'service_role'
+const SB_URL='PEGA_AQUI_TU_PROJECT_URL';          // ej. https://abcdxyz.supabase.co
+const SB_KEY='PEGA_AQUI_TU_CLAVE_PUBLISHABLE';    // la clave 'publishable' (o 'anon'). NUNCA la 'secret' ni la 'service_role'
 /* ============ BASE ============ */
 /** Nombre comercial del sistema: cámbialo aquí y se actualiza en toda la app. */
 const APP_NOMBRE='NegocioClaro';
 const APP_LEMA='Sistema de Gestión Comercial e Inventario';
+const DOM_USR='usuarios.negocioclaro.app';
+const uVer=e=>String(e||'').replace(/@usuarios\.negocioclaro\.app$/,'');
 const S={cfg:{},listas:{},productos:[],terceros:[],lotes:[],vendedores:[],series:[],catalogos:{},user:null,hoy:'',empresaId:'',email:'',lmode:'in'};
 const $=s=>document.querySelector(s);
 const $$=s=>Array.from(document.querySelectorAll(s));
@@ -351,7 +353,7 @@ function msgErr(e){
   if(c==='42501'||/permission denied|row-level security/i.test(m))return 'No tienes permiso para esta acción.';
   if(c==='23505')return /ruc/i.test(m)?'Ese RUC ya está registrado en otra empresa.':'Ese registro ya existe.';
   if(c==='23514'&&/ruc/i.test(m))return 'El RUC debe tener 11 dígitos.';
-  if(/Invalid login credentials/i.test(m))return 'Correo o contraseña incorrectos.';
+  if(/Invalid login credentials/i.test(m))return 'Usuario o contraseña incorrectos.';
   if(/Email not confirmed/i.test(m))return 'Aún no confirmas tu correo. Abre el mensaje que te enviamos y vuelve a ingresar.';
   if(/already registered/i.test(m))return 'Ese correo ya está registrado. Ingresa o recupera tu contraseña.';
   if(/at least \d+ characters/i.test(m))return 'La contraseña debe tener al menos 6 caracteres.';
@@ -488,8 +490,9 @@ const getPend=()=>{try{return JSON.parse(store.get('pend')||'null')}catch(e){ret
 async function doAuth(){
   const m=S.lmode;
   if(m==='ob')return crearEmpresaAhora();
-  const mail=$('#lMail').value.trim().toLowerCase(),pw=$('#lPin').value;
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail))return setLMsg('Escribe un correo válido.');
+  let mail=$('#lMail').value.trim().toLowerCase();const pw=$('#lPin').value;
+  if(m==='in'&&mail&&!mail.includes('@'))mail=mail.replace(/\s+/g,'')+'@'+DOM_USR;
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail))return setLMsg(m==='in'?'Escribe tu usuario.':'Escribe un correo válido.');
   if(!pw)return setLMsg('Escribe tu contraseña.');
   if(m!=='in'){
     if(pw.length<6)return setLMsg('La contraseña debe tener al menos 6 caracteres.');
@@ -553,7 +556,9 @@ async function cambiarClave(){
 }
 async function olvide(){
   const mail=$('#lMail').value.trim().toLowerCase();
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail))return setLMsg('Escribe tu correo arriba y vuelve a pulsar "¿Olvidaste tu contraseña?".');
+  if(mail&&!mail.includes('@'))return setLMsg('Para recuperar tu acceso comunícate con tu administrador o con soporte: ellos pueden asignarte una contraseña nueva.',true);
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail))return setLMsg('Escribe tu correo arriba y vuelve a pulsar "¿Olvidaste tu contraseña?". Si ingresas con usuario, pide a tu administrador una contraseña nueva.');
+  if(mail.endsWith('@'+DOM_USR))return setLMsg('Tu cuenta no tiene correo de recuperación: pide a tu administrador o a soporte una contraseña nueva.',true);
   busy(1);
   try{const r=await sb.auth.resetPasswordForEmail(mail,{redirectTo:location.href.split('#')[0].split('?')[0]});if(r.error)throw r.error;setLMsg('Si el correo existe, te enviamos un enlace para crear una contraseña nueva.',true)}
   catch(e){setLMsg(msgErr(e))}finally{busy(-1)}
@@ -621,15 +626,16 @@ const LIC={
   },
   async cargar(){LIC.lista=await LIC.adm('admin_listar');LIC.pintar()},
   pintar(){
+    const uD=e=>String(e||'').replace(/@usuarios\.negocioclaro\.app$/,'');LIC.uD=uD;
     const q=($('#liQ')?$('#liQ').value:'').toLowerCase(),L=LIC.lista.filter(x=>!q||(x.NOMBRE+' '+x.RUC+' '+(x.ADMIN_EMAIL||'')).toLowerCase().includes(q));
     const c=k=>LIC.lista.filter(x=>x.ESTADO===k).length;
     $('#liRes').innerHTML=LIC.lista.length+' empresa(s) · <span class="mg-ok">'+c('OK')+' vigentes</span> · <span style="color:var(--amb);font-weight:600">'+c('POR_VENCER')+' por vencer</span> · <span class="mg-bad">'+c('VENCIDA')+' vencidas</span> · '+c('DESHABILITADA')+' deshabilitadas';
     $('#liTab').innerHTML=L.length?'<table class="t"><thead><tr><th>Empresa</th><th>Administrador</th><th>Plan</th><th>Vence</th><th>Estado</th><th>Facturación</th><th></th></tr></thead><tbody>'
       +L.map(x=>{const e=LIC.est[x.ESTADO]||['b-an',x.ESTADO],i=LIC.lista.indexOf(x);
-        return '<tr><td><b>'+esc(x.NOMBRE)+'</b><br><small class="muted">'+(x.RUC?'RUC '+esc(x.RUC)+' · ':'')+esc(x.REGIMEN)+'</small></td><td>'+esc(x.ADMIN_EMAIL||'—')+'<br><small class="muted">'+x.USUARIOS+' usuario(s)</small></td><td>'+esc(x.PLAN)+'</td>'
+        return '<tr><td><b>'+esc(x.NOMBRE)+'</b><br><small class="muted">'+(x.RUC?'RUC '+esc(x.RUC)+' · ':'')+esc(x.REGIMEN)+'</small></td><td>'+esc(LIC.uD(x.ADMIN_EMAIL)||'—')+'<br><small class="muted">'+x.USUARIOS+' usuario(s)</small></td><td>'+esc(x.PLAN)+'</td>'
         +'<td>'+(x.VENCE?fd(x.VENCE)+'<br><small class="muted">'+(x.DIAS<0?'hace '+(-x.DIAS)+' d':x.DIAS===0?'hoy':'en '+x.DIAS+' d')+'</small>':'<small class="muted">Sin vencimiento</small>')+'</td>'
         +'<td><span class="badge '+e[0]+'">'+e[1]+'</span></td><td>'+(x.FE_ACTIVA?'<span class="badge b-si">'+esc(x.FE_AMBIENTE)+'</span>':'<small class="muted">No</small>')+'</td>'
-        +'<td style="white-space:nowrap"><button onclick="LIC.editar('+i+')">Licencia</button> <button onclick="LIC.toggle('+i+')">'+(x.ACTIVA?'Deshabilitar':'Habilitar')+'</button> <button onclick="LIC.clave('+i+')">Clave</button> <button onclick="LIC.fact('+i+')">Facturación</button> <button onclick="LIC.limpiar('+i+')">Limpiar datos</button></td></tr>'}).join('')+'</tbody></table>'
+        +'<td style="white-space:nowrap"><button onclick="LIC.editar('+i+')">Licencia</button> <button onclick="LIC.toggle('+i+')">'+(x.ACTIVA?'Deshabilitar':'Habilitar')+'</button> <button onclick="LIC.clave('+i+')">Clave</button> <button onclick="LIC.fact('+i+')">Facturación</button> <button onclick="LIC.limpiar('+i+')">Limpiar datos</button> <button style="color:var(--red)" onclick="LIC.eliminar('+i+')">Eliminar</button></td></tr>'}).join('')+'</tbody></table>'
       :'<div class="muted">No hay clientes todavía. Crea el primero con «+ Nuevo cliente».</div>';
   },
   det(h){const d=$('#liDet');d.innerHTML=h;d.scrollIntoView({behavior:'smooth',block:'start'})},
@@ -638,17 +644,17 @@ const LIC={
   nuevo(){
     LIC.det('<div class="card"><h3>Nuevo cliente</h3><div class="grid"><label class="w2">Nombre de la empresa<input id="nNom"></label><label>RUC<input id="nRuc" maxlength="11" inputmode="numeric"></label>'
       +'<label>Régimen<select id="nReg"><option value="RUS">Nuevo RUS</option><option value="RER">RER</option><option value="MYPE TRIBUTARIO">MYPE Tributario</option><option value="REGIMEN GENERAL">Régimen General</option></select></label>'
-      +'<label class="w2">Correo del cliente (será su usuario)<input id="nMail" type="email" autocapitalize="off"></label><label>Contraseña inicial<input id="nPw" value="'+LIC.genClave()+'"></label>'
+      +'<label>Usuario (con el que ingresará)<input id="nUsr" autocapitalize="off" autocomplete="off" placeholder="ej. bodega.sanjose"></label><label>Correo de contacto (opcional)<input id="nMail" type="email" autocapitalize="off" placeholder="para avisos o recuperar acceso"></label><label>Contraseña inicial<input id="nPw" value="'+LIC.genClave()+'"></label>'
       +'<label>Plan<select id="nPlan"><option>PRUEBA</option><option>MENSUAL</option><option>TRIMESTRAL</option><option>SEMESTRAL</option><option>ANUAL</option><option>ESPECIAL</option></select></label>'
       +'<label>Vence el<input type="date" id="nVence" value="'+LIC.sumar('',1)+'"></label></div>'
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'+[[1,'1 mes'],[3,'3 meses'],[6,'6 meses'],[12,'12 meses']].map(m=>'<button onclick="$(\'#nVence\').value=LIC.sumar(\'\','+m[0]+')">Vence en '+m[1]+'</button>').join('')+'</div>'
       +'<button class="pri" onclick="LIC.crear()">Crear cliente</button> <button onclick="LIC.cerrar()">Cancelar</button><div id="nMsg" style="margin-top:10px"></div></div>');
   },
   async crear(){
-    const b={nombre:$('#nNom').value.trim(),ruc:$('#nRuc').value.trim(),regimen:$('#nReg').value,email:$('#nMail').value.trim(),password:$('#nPw').value,plan:$('#nPlan').value,hasta:$('#nVence').value};
-    if(!b.nombre||!b.email||!b.password)return toast('Completa nombre, correo y contraseña.',true);
+    const b={nombre:$('#nNom').value.trim(),ruc:$('#nRuc').value.trim(),regimen:$('#nReg').value,usuario:$('#nUsr').value.trim().toLowerCase(),contacto:$('#nMail').value.trim(),password:$('#nPw').value,plan:$('#nPlan').value,hasta:$('#nVence').value};
+    if(!b.nombre||!b.usuario||!b.password)return toast('Completa nombre, usuario y contraseña.',true);
     try{await LIC.fe('admin_crear_cliente',b)}catch(e){return}
-    const txt='Sistema: '+location.href.split('#')[0].split('?')[0]+'\nUsuario: '+b.email+'\nContraseña: '+b.password+'\nLicencia hasta: '+fd(b.hasta);
+    const txt='Sistema: '+location.href.split('#')[0].split('?')[0]+'\nUsuario: '+b.usuario+'\nContraseña: '+b.password+'\nLicencia hasta: '+fd(b.hasta);
     $('#nMsg').innerHTML='<div class="warnbox" style="border-color:var(--grn);background:#e8f6ee"><b>Cliente creado.</b> Entrega estos datos (la contraseña no se vuelve a mostrar):<pre style="white-space:pre-wrap;margin:6px 0">'+esc(txt)+'</pre><button onclick="navigator.clipboard.writeText(this.dataset.t);toast(\'Copiado.\')" data-t="'+esc(txt)+'">Copiar</button></div>';
     toast('Cliente creado.');LIC.cargar();
   },
@@ -680,11 +686,11 @@ const LIC={
   },
   clave(i){
     const x=LIC.lista[i];LIC.sel=x;
-    LIC.det('<div class="card"><h3>Restablecer contraseña · '+esc(x.NOMBRE)+'</h3><p class="muted">Cambia la contraseña del administrador ('+esc(x.ADMIN_EMAIL||'—')+'). Entrégasela al cliente por un medio seguro.</p><div class="grid"><label>Nueva contraseña (mín. 8)<input id="cPw" value="'+LIC.genClave()+'"></label></div><button class="pri" onclick="LIC.aplicarClave()">Cambiar contraseña</button> <button onclick="LIC.cerrar()">Cancelar</button><div id="cMsg"></div></div>');
+    LIC.det('<div class="card"><h3>Restablecer contraseña · '+esc(x.NOMBRE)+'</h3><p class="muted">Cambia la contraseña del administrador ('+esc(LIC.uD(x.ADMIN_EMAIL)||'—')+'). Entrégasela al cliente por un medio seguro.</p><div class="grid"><label>Nueva contraseña (mín. 8)<input id="cPw" value="'+LIC.genClave()+'"></label></div><button class="pri" onclick="LIC.aplicarClave()">Cambiar contraseña</button> <button onclick="LIC.cerrar()">Cancelar</button><div id="cMsg"></div></div>');
   },
   async aplicarClave(){
     const p=$('#cPw').value;try{await LIC.fe('admin_reset_clave',{empresa_id:LIC.sel.ID,password:p})}catch(e){return}
-    $('#cMsg').innerHTML='<div class="warnbox" style="border-color:var(--grn);background:#e8f6ee">Contraseña cambiada. Usuario: <b>'+esc(LIC.sel.ADMIN_EMAIL)+'</b> · Nueva contraseña: <b>'+esc(p)+'</b></div>';toast('Contraseña cambiada.');
+    $('#cMsg').innerHTML='<div class="warnbox" style="border-color:var(--grn);background:#e8f6ee">Contraseña cambiada. Usuario: <b>'+esc(LIC.uD(LIC.sel.ADMIN_EMAIL))+'</b> · Nueva contraseña: <b>'+esc(p)+'</b></div>';toast('Contraseña cambiada.');
   },
   fact(i){
     const x=LIC.lista[i];LIC.sel=x;
@@ -712,6 +718,16 @@ const LIC={
       +M.map(m=>'<label style="display:block;margin:6px 0"><input type="checkbox" class="lm" value="'+m[0]+'"> <b>'+m[1]+'</b>'+(m[2]?'<br><small class="muted">'+m[2]+'</small>':'')+'</label>').join('')
       +'<label style="margin-top:10px">Para confirmar escribe el nombre exacto de la empresa: <b>'+esc(x.NOMBRE)+'</b><input id="lConf" autocomplete="off"></label><button style="background:var(--red);border-color:var(--red);color:#fff;margin-top:8px" onclick="LIC.aplicarLimpieza()">Borrar datos seleccionados</button> <button onclick="LIC.cerrar()">Cancelar</button><div id="lRes2"></div></div>');
   },
+  eliminar(i){
+    const x=LIC.lista[i];LIC.sel=x;
+    LIC.det('<div class="card" style="border-color:var(--red)"><h3 style="color:var(--red)">Eliminar cliente · '+esc(x.NOMBRE)+'</h3><div class="warnbox"><b>Se borra TODO y no se puede deshacer:</b> la empresa, sus usuarios de acceso, productos, ventas, compras, kardex y archivos XML/CDR. Si solo quieres cortar el acceso (por falta de pago, por ejemplo), usa <b>Deshabilitar</b>: conserva sus datos y se puede reactivar. Si la empresa ya tiene comprobantes aceptados por SUNAT en PRODUCCIÓN, el sistema no permite eliminarla.</div>'
+      +'<label style="margin-top:10px">Para confirmar escribe el nombre exacto de la empresa: <b>'+esc(x.NOMBRE)+'</b><input id="eConf" autocomplete="off"></label><button style="background:var(--red);border-color:var(--red);color:#fff;margin-top:8px" onclick="LIC.aplicarEliminar()">Eliminar definitivamente</button> <button onclick="LIC.cerrar()">Cancelar</button></div>');
+  },
+  async aplicarEliminar(){
+    if(!confirm('¿Eliminar definitivamente a '+LIC.sel.NOMBRE+'?'))return;
+    try{await LIC.fe('admin_eliminar_cliente',{empresa_id:LIC.sel.ID,confirmar:$('#eConf').value})}catch(e){return}
+    toast('Cliente eliminado.');LIC.cerrar();LIC.cargar();
+  },
   async aplicarLimpieza(){
     const m=$$('.lm:checked').map(i=>i.value);if(!m.length)return toast('Marca qué módulos limpiar.',true);
     if(!confirm('¿Seguro? Se borrarán datos de '+LIC.sel.NOMBRE+': '+m.join(', ')))return;
@@ -737,7 +753,7 @@ const VIEWS=[['dash','Resumen'],['vender','Vender'],['comprar','Comprar'],['prec
 const vOk=v=>v==='lic'?!!S.sa:v==='cfg'?(can('cfg')||can('usr')):((v==='stock'||v==='inv')&&S.alm&&S.alm.rubro==='SERVICIOS')?false:can(v);
 function buildNav(){
   $('#nav').innerHTML=VIEWS.filter(v=>vOk(v[0])).map(v=>`<button data-v="${v[0]}">${v[1]}</button>`).join('');
-  $('#user').textContent=String(S.user.NOMBRE||'').toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
+  $('#user').textContent=String(S.user.USUARIO||S.user.NOMBRE||'').toLowerCase();
 }
 const firstView=()=>(VIEWS.find(v=>vOk(v[0]))||['dash'])[0];
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
@@ -779,7 +795,7 @@ async function loadDash(){
   const P={box:'<path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/>',doc:'<path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',cart:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.4a2 2 0 002 1.6h8a2 2 0 002-1.5L21 7H6"/>',cal:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M10 14l4 4m0-4l-4 4"/>',warn:'<path d="M10.3 3.9L2 18a2 2 0 001.7 3h16.6A2 2 0 0022 18L13.7 3.9a2 2 0 00-3.4 0zM12 9v4M12 17h.01"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',trend:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',bars:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>'};
   const I=n=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+P[n]+'</svg>';
   const k=(c,ic,t,b,i,go)=>`<div class="kpi ${c} ${go?'lnk':''}" ${go?`onclick="show('${go}')"`:''}><span class="ic">${I(ic)}</span><small>${t}</small><b>${b}</b>${i||''}</div>`;
-  const nom=String((S.user&&S.user.NOMBRE)||'').toUpperCase(),fecha=new Date().toLocaleDateString('es-PE',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase());
+  const nom=String((S.user&&(S.user.USUARIO||S.user.NOMBRE))||'').toLowerCase(),fecha=new Date().toLocaleDateString('es-PE',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase());
   const mgn=d.ventasMes>0?Math.round(d.utilidadMes/d.ventasMes*100):0;
   const sr=d.serieMensual||[],cur=sr[sr.length-1]||{ventas:0,compras:0},prv=sr[sr.length-2]||{ventas:0,compras:0};
   const ch=(a,b)=>{const p=b>0?Math.round((a-b)/b*100):0;return (p>=0?'+':'')+p+'%'};
@@ -792,7 +808,7 @@ async function loadDash(){
      :`<small>Punto de equilibrio · meta diaria</small><b>¡Meta lograda!</b><div class="bar"><div style="width:100%"></div></div><i>Superaste ${fm(E.puntoEquilibrio)}: lo que vendas ahora es <b>ganancia</b> (utilidad neta ${fm(E.utilidadNeta)}).</i>`;
   }else eqc=`<small>Punto de equilibrio · meta diaria</small><b>—</b><i>Registra tus costos fijos${can('equi')?' en <u>Punto de equilibrio</u>':''} para saber cuánto vender por día.</i>`;
   const eqCard=(E!==null||can('equi'))?`<div class="hc hc-eq" ${can('equi')?`onclick="show('equi')"`:''}><span class="hic">${I('target')}</span>${eqc}</div>`:'';
-  $('#v-dash').innerHTML=`<div class="hero"><div class="hl"><span class="hbig">${I('bars')}</span><div><h2>Hola, ${esc(nom)}</h2><p>${fecha} </p></div></div>
+  $('#v-dash').innerHTML=`<div class="hero"><div class="hl"><span class="hbig">${I('bars')}</span><div><h2>Hola, ${esc(nom)}</h2><p>${fecha} · Panel de control</p></div></div>
    <div class="hs"><div class="hc hc-g"><span class="hic">${I('doc')}</span><small>Ventas del mes</small><b>${fm(d.ventasMes)}</b><i><span class="pill">${ch(cur.ventas,prv.ventas)}</span> vs. anterior</i>${bar(d.ventasMes,d.limiteRus)}</div>
    <div class="hc hc-b"><span class="hic">${I('cart')}</span><small>Compras del mes</small><b>${fm(d.comprasMes)}</b><i><span class="pill">${ch(cur.compras,prv.compras)}</span> vs. anterior</i>${bar(d.comprasMes,d.limiteRus)}</div>
    <div class="hc hc-m"><span class="hic">${I('trend')}</span><small>Utilidad bruta</small><b>${fm(d.utilidadMes)}</b><i>${mgn}% margen</i></div>
@@ -990,7 +1006,7 @@ function almFill(tr,K,pr){
   const act=almAct();let def=pr.ALMACEN_DEF&&act.some(a=>a.ID===pr.ALMACEN_DEF)?pr.ALMACEN_DEF:almPrin();
   if(K==='V'&&act.length&&stkAlm(pr,def)<=0){const m=act.map(a=>[a.ID,stkAlm(pr,a.ID)]).sort((x,y)=>y[1]-x[1])[0];if(m&&m[1]>0)def=m[0]}
   sel.innerHTML=act.map(a=>`<option value="${a.ID}" ${a.ID===def?'selected':''}>${esc(a.NOMBRE)}${K==='V'?' · '+fq(stkAlm(pr,a.ID)):''}</option>`).join('');
-  sel.style.display=almOn()?'':'none';
+  sel.style.display=(almOn()||K==='C')?'':'none';
   if(ub){ub.style.display='';ub.value=ubiAlm(pr,def)}
   almRow(tr,K);
 }
@@ -1667,7 +1683,7 @@ async function cfgUsr(){
   <div class="muted" style="margin-bottom:4px">Módulos a los que tendrá acceso (el rol solo propone una selección; marca o desmarca lo que necesites):</div><div class="chips" id="uMods">${Object.keys(MODLBL).map(m=>`<label style="flex-direction:row;align-items:center;gap:4px;font-weight:400"><input type="checkbox" value="${m}"> ${MODLBL[m]}</label>`).join('')}</div>
   <p class="help" style="margin-top:10px"><b>Cómo se agrega a un empleado:</b> 1) escribe su correo y sus permisos y pulsa Guardar. 2) El empleado abre esta misma página, elige <b>Tengo una invitación</b> y se registra con ese correo y una contraseña. 3) Confirma su correo y ya puede ingresar. Los usuarios no se eliminan para conservar el historial (quién vendió o registró cada operación): se <b>inhabilitan</b>. Un vendedor sin acceso a "Reportes" solo ve sus propias ventas y no ve costos ni utilidad.</p>
   <button class="pri" onclick="guardarUsr()">Guardar</button> <button onclick="cfgUsr()">Limpiar</button></div>
-  <div class="card"><h3>Usuarios</h3><div class="scroll"><table class="t"><thead><tr><th>Correo</th><th>Nombre</th><th>Rol</th><th>Módulos</th><th>Estado</th><th></th></tr></thead><tbody>${us.map((u,i)=>`<tr><td>${esc(u.EMAIL)}</td><td>${esc(u.NOMBRE)}</td><td>${u.ROL}</td><td>${u.ROL==='ADMIN'?'Todos':u.MODULOS.map(m=>MODLBL[m]||m).join(', ')}</td><td>${u.ESTADO==='INVITADO'?'<span class="badge b-no">INVITADO (pendiente)</span>':u.ESTADO}</td><td><button onclick="editUsr(${i})">Editar</button> ${u.ESTADO==='INVITADO'?`<button class="dan" onclick="quitarInv(${i})">Quitar invitación</button>`:(u.ID_USUARIO===S.user.ID_USUARIO?'':`<button class="${u.ESTADO==='ACTIVO'?'dan':''}" onclick="toggleUsr(${i})">${u.ESTADO==='ACTIVO'?'Inhabilitar':'Activar'}</button>`)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  <div class="card"><h3>Usuarios</h3><div class="scroll"><table class="t"><thead><tr><th>Correo</th><th>Nombre</th><th>Rol</th><th>Módulos</th><th>Estado</th><th></th></tr></thead><tbody>${us.map((u,i)=>`<tr><td>${esc(uVer(u.EMAIL))}</td><td>${esc(u.NOMBRE)}</td><td>${u.ROL}</td><td>${u.ROL==='ADMIN'?'Todos':u.MODULOS.map(m=>MODLBL[m]||m).join(', ')}</td><td>${u.ESTADO==='INVITADO'?'<span class="badge b-no">INVITADO (pendiente)</span>':u.ESTADO}</td><td><button onclick="editUsr(${i})">Editar</button> ${u.ESTADO==='INVITADO'?`<button class="dan" onclick="quitarInv(${i})">Quitar invitación</button>`:(u.ID_USUARIO===S.user.ID_USUARIO?'':`<button class="${u.ESTADO==='ACTIVO'?'dan':''}" onclick="toggleUsr(${i})">${u.ESTADO==='ACTIVO'?'Inhabilitar':'Activar'}</button>`)}</td></tr>`).join('')}</tbody></table></div></div>`;
   uPreset();
 }
 async function toggleUsr(i){
