@@ -78,6 +78,10 @@ tr.det td{background:#fafbfd;padding:8px 16px}
 #login a{color:var(--teal);cursor:pointer;font-size:13px}
 .warnbox{background:#fff4e0;border-left:4px solid var(--amb);padding:8px 12px;border-radius:4px;font-size:13px;margin:10px 0}
 .cuota{display:flex;gap:6px;margin-bottom:6px;align-items:center}.cuota input{max-width:160px}
+details.sec{margin-top:16px;border-top:2px solid var(--teal);padding-top:6px}details.sec>summary{cursor:pointer;font-weight:700;color:var(--teal);padding:6px 0}
+@media print{details.sec{display:none}}
+.sform{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+.snum{width:110px}
 #login h2{margin:0 0 4px;color:var(--navy)}#login label{margin:10px 0}
 .price-card{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #eef1f5}
 .price-card .p{font-size:22px;font-weight:700;color:var(--navy);white-space:nowrap}.price-card .n{font-weight:600}
@@ -881,9 +885,9 @@ function buildDoc(K){
     <label style="display:none">¿Con comprobante?<select id="${p}Con" onchange="onTipo('${K}')"><option value="SI">SI</option><option value="NO">NO (nota de pedido)</option></select></label>
     <label class="${p}c">Tipo de comprobante<select id="${p}Tipo" onchange="onTipo('${K}')"></select></label>
     <label class="${p}c ${p}s">${v?'Serie-Número del ticket':'Serie-Número del proveedor'}<input id="${p}Serie" placeholder="${v?'T001-00000123':'F001-00000123'}" onblur="this.value=normSerie(this.value)"></label>
-    <div class="${p}c ${p}a muted" style="align-self:end;padding-bottom:8px">La serie y el número se asignan solos al guardar.</div>
+    <label class="${p}c ${p}a">Serie (el número se asigna solo)<select id="${p}SerSel"></select></label>
     <label class="${p}n">Documento afectado<input id="${p}DocAf" placeholder="Ej. F001-00000123" onblur="this.value=normSerie(this.value);afTipo('${K}')"></label>
-    <label class="${p}n">Tipo del documento afectado<select id="${p}AfTipo"><option value="01">Factura</option><option value="03">Boleta de venta</option></select></label>
+    <label class="${p}n">Tipo del documento afectado<select id="${p}AfTipo" onchange="serSync('${K}')"><option value="01">Factura</option><option value="03">Boleta de venta</option></select></label>
     <label class="${p}n">Motivo de la nota<select id="${p}Mot" onchange="motSync('${K}')"></select></label>
     <label class="${p}n ${p}nc">¿Afecta inventario?<select id="${p}Afecta" onchange="onTipo('${K}')"><option value="SI">SI (devolución de mercadería)</option><option value="NO">NO (solo descuento/monto)</option></select></label>
     ${v?'<label class="vf">Forma de pago<select id="vForma" onchange="onForma()"><option value="CONTADO">CONTADO</option><option value="CREDITO">CRÉDITO (en cuotas)</option></select></label>':''}
@@ -935,10 +939,10 @@ function onTipo(K){
     if(m.dataset.t!==t){m.dataset.t=t;m.innerHTML=(S.catalogos.motivos_nota||[]).filter(x=>x.tipo===t).map(x=>`<option value="${x.codigo}">${x.codigo} · ${esc(x.nombre)}</option>`).join('');m.value=nc?'07':'02';if(nc)$('#'+p+'Afecta').value='SI'}
   }
   if(K==='V'){const f=$('#vForma');f.parentNode.style.display=(con&&!nc&&!nd)?'':'none';if(!con||nc||nd)f.value='CONTADO';onForma()}
-  $$('#'+p+'Items tr').forEach(tr=>syncRow(tr,K));calc(K);
+  $$('#'+p+'Items tr').forEach(tr=>syncRow(tr,K));calc(K);serSync(K);
 }
 function motSync(K){const p=K==='V'?'v':'c';if(tipoNC(K))$('#'+p+'Afecta').value=['01','06','07'].includes($('#'+p+'Mot').value)?'SI':'NO';onTipo(K)}
-function afTipo(K){const p=K==='V'?'v':'c';$('#'+p+'AfTipo').value=/^(B|EB)/.test($('#'+p+'DocAf').value)?'03':'01'}
+function afTipo(K){const p=K==='V'?'v':'c';$('#'+p+'AfTipo').value=/^(B|EB)/.test($('#'+p+'DocAf').value)?'03':'01';serSync(K)}
 function onForma(){
   const cr=$('#vForma').value==='CREDITO';
   $('#vPagosBox').style.display=cr?'none':'';$('#vCuotasBox').style.display=cr?'':'none';
@@ -1067,6 +1071,7 @@ async function guardarDoc(K){
     if(sn){pl.serie=sn.serie;pl.correlativo=sn.corr}
     else if(!v||tipo==='12')return toast('Escribe la serie y el número con el formato SERIE-NÚMERO, por ejemplo '+(v?'T001-00000123':'F001-00000123')+'.',true);
   }
+  if(v&&con&&autoSerie(K)&&$('#vSerSel')&&$('#vSerSel').value)pl.serie_id=$('#vSerSel').value;
   if(nc||nd){
     const da=parseSerie($('#'+p+'DocAf').value);
     if(!da)return toast('Escribe el documento afectado con el formato SERIE-NÚMERO, por ejemplo F001-00000123.',true);
@@ -1753,13 +1758,56 @@ function cfgListas(){
   <div class="chips">${v.map(x=>`<span class="chip">${esc(x)}${res.includes(x)?'':`<button class="x" onclick="listaDel(decodeURIComponent('${encodeURIComponent(x)}'))">✕</button>`}`+'</span>').join('')||'<span class="muted">Vacía</span>'}</div>
   <p class="muted" style="margin-top:10px">Quitar un valor no afecta datos ya registrados. Las unidades de medida y los tipos de comprobante y de documento son catálogos oficiales de SUNAT y no se editan.</p></div>`;
 }
+let SERD=null;
+function serSync(K){
+  if(K!=='V')return;const sel=$('#vSerSel');if(!sel)return;
+  const t=tipoSel('V'),nota=(t==='07'||t==='08'),ap=nota?$('#vAfTipo').value:null;
+  const l=(S.series||[]).filter(x=>x.TIPO_COMP===t&&(!nota||x.APLICA_A===ap)).sort((a,b)=>a.SERIE<b.SERIE?-1:1),prev=sel.value;
+  sel.innerHTML=l.map(x=>`<option value="${x.ID}">${esc(x.SERIE)} · próximo N° ${Number(x.CORRELATIVO_ACTUAL)+1}</option>`).join('');
+  if(l.some(x=>x.ID===prev))sel.value=prev;
+}
 async function cfgSeries(){
-  await refresh();
+  await refresh();SERD=await rpc('series_data');
   const fe=S.cfg.FE_ACTIVA?'ACTIVA (ambiente '+esc(S.cfg.FE_AMBIENTE)+')':'todavía no activada para tu empresa';
+  const ests=SERD.estabs||[];
+  const rows=SERD.series.map((x,i)=>`<tr${x.ACTIVO?'':' style="opacity:.55"'}><td>${esc(tcNombre(x.TIPO_COMP))}</td><td>${x.APLICA_A?'sobre '+esc(tcNombre(x.APLICA_A)):'—'}</td><td><b>${esc(x.SERIE)}</b></td>${ests.length>1?`<td>${esc(x.ESTAB||'')}</td>`:''}<td class="num">${x.ULTIMO}</td><td class="num"><input class="snum" type="number" id="sn_${i}" min="${Number(x.MAX_USADO||0)+1}" step="1" value="${Number(x.ULTIMO)+1}"></td><td>${x.ACTIVO?'<span class="badge b-si">ACTIVA</span>':'<span class="badge b-no">INACTIVA</span>'}</td><td style="white-space:nowrap"><button onclick="serieSig(${i})">Guardar número</button> <button onclick="serieAct(${i})">${x.ACTIVO?'Desactivar':'Activar'}</button></td></tr>`).join('');
   $('#cfgBody').innerHTML=`<div class="card"><h3>Series de comprobantes</h3>
-  <div class="help">Estas series se crearon automáticamente. El sistema asigna el número siguiente cada vez que emites un comprobante, sin saltos ni repetidos. Las notas de crédito y débito llevan la letra del documento que modifican (FC01 y FD01 para facturas; BC01 y BD01 para boletas).</div>
-  <div class="scroll"><table class="t"><thead><tr><th>Comprobante</th><th>Se usa para</th><th>Serie</th><th class="num">Último número emitido</th></tr></thead><tbody>${S.series.map(x=>`<tr><td>${esc(tcNombre(x.TIPO_COMP))}</td><td>${x.APLICA_A?'sobre '+esc(tcNombre(x.APLICA_A)):'—'}</td><td><b>${esc(x.SERIE)}</b></td><td class="num">${x.CORRELATIVO_ACTUAL}</td></tr>`).join('')}</tbody></table></div>
-  <p class="muted" style="margin-top:10px">Facturación electrónica (envío a SUNAT): ${fe}.</p></div>`;
+  <div class="help">El sistema asigna el número siguiente cada vez que emites, sin saltos ni repetidos. Si vienes de <b>otro sistema de facturación</b>, escribe en <b>Próximo a emitir</b> el número que sigue al último que emitiste allá (por ejemplo, si tu último fue F001-00000150, pon 151) y pulsa <b>Guardar número</b>. No puedes bajar el número por debajo de lo que ya emitiste en este sistema.</div>
+  <div class="scroll"><table class="t"><thead><tr><th>Comprobante</th><th>Se usa para</th><th>Serie</th>${ests.length>1?'<th>Local</th>':''}<th class="num">Último emitido</th><th class="num">Próximo a emitir</th><th>Estado</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="muted" style="margin-top:10px">Facturación electrónica (envío a SUNAT): ${fe}.</p></div>
+  <div class="card"><h3>Crear una serie propia</h3>
+  <div class="help">Las series de <b>facturas</b> deben empezar con <b>F</b> y las de <b>boletas</b> con <b>B</b>; tienen 4 caracteres (letra + 3 letras o números, por ejemplo F002 o B010). Las notas de crédito y débito empiezan con la letra del documento que modifican (FC02, BD03…). Cuando emitas, podrás elegir con qué serie sale cada comprobante.</div>
+  <div class="sform">
+   <label>Comprobante<select id="sTipo" onchange="serieForm()"><option value="01">Factura</option><option value="03">Boleta de venta</option><option value="07">Nota de crédito</option><option value="08">Nota de débito</option></select></label>
+   <label id="sApW" style="display:none">Modifica a<select id="sAp" onchange="serieForm()"><option value="01">Factura</option><option value="03">Boleta de venta</option></select></label>
+   <label>Serie (4 caracteres)<input id="sSer" maxlength="4" style="text-transform:uppercase" placeholder="F002"></label>
+   <label>Continuar desde el número<input id="sSig" type="number" min="1" step="1" value="1"></label>
+   ${ests.length>1?`<label>Local<select id="sEst">${ests.map(e=>`<option value="${e.ID}">${esc(e.NOMBRE)}</option>`).join('')}</select></label>`:''}
+   <div><button class="pri" onclick="serieNueva()">Crear serie</button></div>
+  </div>
+  <p class="warnbox">Antes de empezar en un número alto, confirma que ese número no lo hayas emitido ya en tu sistema anterior: SUNAT no acepta dos comprobantes con la misma serie y número.</p></div>`;
+  serieForm();
+}
+function serieForm(){
+  const t=$('#sTipo').value,nota=(t==='07'||t==='08');$('#sApW').style.display=nota?'':'none';
+  const ref=nota?$('#sAp').value:t,ph=(nota?(ref==='01'?'F':'B')+(t==='07'?'C':'D'):(t==='01'?'F':'B'))+'02';
+  $('#sSer').placeholder=ph;
+}
+async function serieNueva(){
+  const t=$('#sTipo').value,p={tipo_comp:t,serie:$('#sSer').value.trim().toUpperCase(),siguiente:Number($('#sSig').value||1)};
+  if(t==='07'||t==='08')p.aplica_a=$('#sAp').value;
+  if($('#sEst'))p.establecimiento_id=$('#sEst').value;
+  try{await rpc('guardar_serie',{p});toast('Serie creada.');cfgSeries()}catch(e){toast(e.message||String(e),true)}
+}
+async function serieSig(i){
+  const x=SERD.series[i],n=Number($('#sn_'+i).value);
+  if(!(n>=1))return toast('Escribe un número válido.',true);
+  if(n>Number(x.ULTIMO)+1&&!confirm('Vas a saltar del N° '+(Number(x.ULTIMO)+1)+' al N° '+n+'. Los números intermedios quedarán sin usar. ¿Continuar?'))return;
+  try{await rpc('guardar_serie',{p:{id:x.ID,siguiente:n}});toast('Número actualizado.');cfgSeries()}catch(e){toast(e.message||String(e),true)}
+}
+async function serieAct(i){
+  const x=SERD.series[i];
+  try{await rpc('guardar_serie',{p:{id:x.ID,activo:!x.ACTIVO}});cfgSeries()}catch(e){toast(e.message||String(e),true)}
 }
 async function listaAdd(){const v=$('#lNew').value;S.listas=await api('listaAgregar',listaSel,v);paintLists();cfgListas()}
 async function listaDel(v){if(!confirm('¿Quitar "'+v+'" de la lista?'))return;S.listas=await api('listaEliminar',listaSel,v);paintLists();cfgListas()}
@@ -1796,7 +1844,7 @@ async function guardarUsr(){
 
 /* ============ REPORTES (modelo de bloques -> pantalla / PDF / XLSX) ============ */
 let REP=null;
-const RK=[['ventas','Ventas (una línea por operación)'],['compras','Compras (una línea por operación)'],['caja','Caja: cobros por medio de pago'],['rotacion','Rotación de productos'],['venc','Lotes y vencimientos'],['stock','Stock valorizado'],['precios','Lista de precios'],['conteo','Hoja para toma de inventario'],['toma','Diferencias de toma de inventario'],['kardex','Kardex por producto'],['catalogo','Catálogo de productos con márgenes'],['equilibrio','Punto de equilibrio y gastos']];
+const RK=[['rv','Registro de ventas e ingresos (Formato 14.1) · tributario'],['rc','Registro de compras (Formato 8.1) · tributario'],['va','Registro de ventas por artículo (detalle)'],['ca','Registro de compras por artículo (detalle)'],['libro','Libro de inventario permanente valorizado (Formato 13.1)'],['ventas','Ventas: resumen por operación'],['compras','Compras: resumen por operación'],['caja','Caja: detalle de cobros'],['rotacion','Rotación de productos'],['venc','Lotes y vencimientos'],['stock','Stock valorizado'],['precios','Lista de precios'],['conteo','Hoja para toma de inventario'],['toma','Diferencias de toma de inventario'],['kardex','Kardex de un producto (consulta rápida)'],['catalogo','Catálogo de productos con márgenes'],['equilibrio','Punto de equilibrio y gastos']];
 const NUMT={m:1,q:1,n:1,x:1};
 function cell(c,v,r){
   if(c.f)return c.f(v,r);
@@ -1808,7 +1856,10 @@ const B={h:t=>({k:'h',text:t}),kp:i=>({k:'kp',items:i}),note:t=>({k:'note',text:
   tb:(cols,rows,foot,sheet)=>({k:'tb',cols,rows:rows.map(r=>({r,v:cols.map(c=>c.v(r))})),foot,sheet})};
 function renderRep(title,sub,blocks){
   REP={title,sub,blocks};const c=S.cfg;let h=`<div class="rep-head"><div><h2>${esc(c.EMPRESA_NOMBRE)}</h2><div>RUC: ${esc(c.EMPRESA_RUC||'—')}</div>${c.EMPRESA_DIRECCION?`<div>${esc(c.EMPRESA_DIRECCION)}</div>`:''}${c.EMPRESA_TELEFONO?`<div>Tel: ${esc(c.EMPRESA_TELEFONO)}</div>`:''}</div><div class="r"><h3>${esc(title)}</h3><div>${esc(sub||'')}</div><div class="muted">Emitido: ${new Date().toLocaleString('es-PE')} · ${esc(S.user.USUARIO)} · ${esc(APP_NOMBRE)}</div></div></div>`;
+  let inSec=false;
   blocks.forEach(b=>{
+    if(b.sec&&!inSec){inSec=true;h+=`<details class="sec"><summary>${esc(b.secTitle||'Resúmenes')} (en el Excel salen en otra hoja)</summary>`}
+    if(!b.sec&&inSec){inSec=false;h+='</details>'}
     if(b.k==='h')h+=`<h4>${esc(b.text)}</h4>`;
     else if(b.k==='note')h+=`<p class="muted">${esc(b.text)}</p>`;
     else if(b.k==='kp')h+='<div class="kp">'+b.items.map(x=>`<div><small>${esc(x[0])}</small><b>${esc(x[1])}</b></div>`).join('')+'</div>';
@@ -1818,6 +1869,7 @@ function renderRep(title,sub,blocks){
       h+='</table></div>';
     }
   });
+  if(inSec)h+='</details>';
   $('#repOut').innerHTML=h;
 }
 function renderRepUI(){
@@ -1834,6 +1886,10 @@ async function repParams(){
   const cat=`<label>Categoría<select id="rCat"><option value="">Todas</option>${opts(S.cats)}</select></label>`;
   let h='';
   if(k==='ventas'||k==='compras')h=dr(mesIni(),S.hoy)+`<label>Comprobante<select id="rC"><option value="">Todos</option><option value="SI">Solo CON comprobante</option><option value="NO">Solo NOTAS DE PEDIDO</option></select></label>`+(k==='ventas'?`<label>Vendedor<select id="rV"><option value="">Todos</option>${(S.vendedores||[]).map(x=>`<option value="${x.ID}">${esc(x.USUARIO)}</option>`).join('')}</select></label>`:'')+`<label>Anuladas<select id="rAn"><option value="0">No incluir</option><option value="1">Incluir (marcadas)</option></select></label><label>Detalle de ítems<select id="rDet"><option value="0">No</option><option value="1">Sí (hoja aparte)</option></select></label>`;
+  if(k==='rv'||k==='rc')h=dr(mesIni(),S.hoy);
+  if(k==='va')h=dr(mesIni(),S.hoy)+`<label>Comprobante<select id="rC"><option value="">Todos</option><option value="SI">Solo CON comprobante</option><option value="NO">Solo NOTAS DE PEDIDO</option></select></label><label>Vendedor<select id="rV"><option value="">Todos</option>${(S.vendedores||[]).map(x=>`<option value="${x.ID}">${esc(x.USUARIO)}</option>`).join('')}</select></label><label>Anuladas<select id="rAn"><option value="0">No incluir</option><option value="1">Incluir (marcadas)</option></select></label>`;
+  if(k==='ca')h=dr(mesIni(),S.hoy)+`<label>Comprobante<select id="rC"><option value="">Todos</option><option value="SI">Solo CON comprobante</option><option value="NO">Solo NOTAS DE PEDIDO</option></select></label><label>Anuladas<select id="rAn"><option value="0">No incluir</option><option value="1">Incluir (marcadas)</option></select></label>`;
+  if(k==='libro')h=`<label>Mes<input type="month" id="rM" value="${S.hoy.slice(0,7)}"></label><label style="min-width:230px">Producto (vacío = todos)<input id="rP" list="dlProd"></label>`;
   if(k==='caja')h=dr(S.hoy,S.hoy);
   if(k==='rotacion')h=dr(mesIni(),S.hoy)+cat;
   if(k==='venc')h=`<label>Alertar a (días)<input type="number" id="rDias" value="${esc(S.cfg.ALERTA_VENC_DIAS||30)}"></label><label>Mostrar<select id="rE"><option value="">Todos los lotes</option><option value="ALERTA">Vencidos y por vencer</option><option value="VENCIDO">Solo vencidos</option></select></label>`;
@@ -1847,7 +1903,7 @@ async function repParams(){
 }
 async function repRun(){
   const k=$('#repKind').value;
-  ({ventas:()=>repDocs(true),compras:()=>repDocs(false),caja:repCaja,rotacion:repRot,venc:repVenc,stock:repStock,precios:repPrecios,conteo:repConteo,kardex:repKardex,catalogo:repCatalogo,equilibrio:repEquilibrio,toma:async()=>{if(!$('#rT')||!$('#rT').value)return toast('No hay tomas.',true);repTomaRender(await api('getToma',$('#rT').value))}})[k]();
+  ({ventas:()=>repDocs(true),compras:()=>repDocs(false),caja:repCaja,rotacion:repRot,venc:repVenc,stock:repStock,precios:repPrecios,conteo:repConteo,kardex:repKardex,rv:repRegV,rc:repRegC,va:()=>repArt(true),ca:()=>repArt(false),libro:repLibro,catalogo:repCatalogo,equilibrio:repEquilibrio,toma:async()=>{if(!$('#rT')||!$('#rT').value)return toast('No hay tomas.',true);repTomaRender(await api('getToma',$('#rT').value))}})[k]();
 }
 const M=v=>fm(v);
 const per=(a,b)=>'Del '+fd(a)+' al '+fd(b);
@@ -1862,7 +1918,7 @@ async function repDocs(v){
   if(v)cols.push({h:'Vendedor',v:d=>d.VENDEDOR});
   cols.push({h:'Condición',t:'b',f:x=>x==='CON'?'<span class="badge b-si">CON</span>':'<span class="badge b-no">SIN</span>',v:d=>d.CON_COMPROBANTE==='SI'?'CON':'SIN'},{h:'Comprobante',v:compTxt},{h:'Doc. afectado',v:d=>d.DOC_AFECTADO});
   if(v)cols.push({h:'Medio(s) de pago',v:pagoTxt});
-  cols.push({h:'Productos',v:prodTxt});
+  cols.push({h:'Productos',v:prodTxt},{h:'Unidades',t:'q',v:d=>d.items.reduce((a,i)=>a+Math.abs(num(i.CANTIDAD)),0)});
   if(ig)cols.push({h:'Base',t:'m',v:d=>d.SUBTOTAL},{h:'IGV',t:'m',v:d=>d.IGV});
   cols.push({h:'Total',t:'m',v:d=>d.TOTAL});
   if(vc)cols.push({h:'Costo',t:'m',v:d=>d.COSTO_TOTAL},{h:'Utilidad',t:'m',v:d=>d.UTILIDAD});
@@ -1872,6 +1928,7 @@ async function repDocs(v){
   const bl=[B.kp((v?[['Total vendido',M(s.total)]]:[['Total comprado',M(s.total)]]).concat([['Con comprobante',M(s.con.total)+' ('+s.con.n+')'],['Notas de pedido',M(s.sin.total)+' ('+s.sin.n+')']]).concat(ig?[['IGV',M(s.igv)]]:[]).concat(vc?[['Costo de ventas',M(s.costo)],['Utilidad bruta',M(s.utilidad)]]:[]))];
   bl.push(B.h('Detalle de operaciones (una línea por '+(v?'venta':'compra')+')'),B.tb(cols,docs,foot));
   const pct=a=>s.total?(a/s.total*100).toFixed(1)+'%':'0%';
+  const i0=bl.length;
   bl.push(B.h('Por condición de comprobante'),B.tb([{h:'Condición',v:x=>x[0]},{h:'N° docs',t:'n',v:x=>x[1]},{h:'Monto',t:'m',v:x=>x[2]},{h:'% del total',v:x=>pct(x[2])}],[['CON comprobante',s.con.n,s.con.total],['SIN comprobante',s.sin.n,s.sin.total]]));
   bl.push(B.h('Por tipo de comprobante'),B.tb([{h:'Tipo',v:x=>x[0]},{h:'N° docs',t:'n',v:x=>x[1].n},{h:'Monto',t:'m',v:x=>x[1].total}],Object.entries(s.porTipo)));
   if(v){
@@ -1879,13 +1936,90 @@ async function repDocs(v){
     bl.push(B.h('Por vendedor'),B.tb([{h:'Vendedor',v:x=>x[0]},{h:'N° docs',t:'n',v:x=>x[1].n},{h:'Monto',t:'m',v:x=>x[1].total}],Object.entries(s.porVendedor)));
   }
   bl.push(B.h((v?'Ventas':'Compras')+' por producto'),B.tb([{h:'Código',v:x=>x.codigo},{h:'Producto',v:x=>x.nombre},{h:'Cantidad',t:'q',v:x=>x.cant},{h:'Monto',t:'m',v:x=>x.total}].concat(vc?[{h:'Costo',t:'m',v:x=>x.costo},{h:'Utilidad',t:'m',v:x=>x.total-x.costo}]:[]),Object.values(s.porProducto).sort((a,b)=>b.total-a.total)));
+  bl.slice(i0).forEach(b=>{b.sheet='Resúmenes';b.sec=1;b.secTitle='Resúmenes por condición, tipo, medio de pago, vendedor y producto'});
   if($('#rDet').value==='1'){
     const lines=[];docs.forEach(d=>d.items.forEach(i=>lines.push({d,i})));
     bl.push(B.h('Detalle de ítems'),B.tb([{h:'Fecha',t:'d',v:x=>x.d.FECHA},{h:'N° interno',v:x=>x.d[idc]},{h:'Comprobante',v:x=>compTxt(x.d)},{h:'Producto',v:x=>x.i.CODIGO+' · '+x.i.PRODUCTO},{h:'Lote',v:x=>x.i.LOTE},{h:'Vence',t:'d',v:x=>x.i.FECHA_VENC},{h:'Cantidad',t:'q',v:x=>x.i.CANTIDAD},{h:v?'P. unit.':'C. unit.',t:'m',v:x=>v?x.i.PRECIO_UNIT:x.i.COSTO_UNIT},{h:'Subtotal',t:'m',v:x=>x.i.SUBTOTAL}],lines,null,'Detalle ítems'));
   }
   if(s.anuladas&&!an)bl.push(B.note('No incluye '+s.anuladas+' documento(s) anulado(s) en el período.'));
   const filt=f.comp==='SI'?' · Solo CON comprobante':f.comp==='NO'?' · Solo NOTAS DE PEDIDO':'';
-  renderRep(v?'Reporte de ventas':'Reporte de compras',per(f.desde,f.hasta)+filt+(f.vendedor?' · Vendedor '+((S.vendedores||[]).find(x=>x.ID===f.vendedor)||{}).USUARIO:''),bl);
+  renderRep(v?'Ventas - resumen por operación':'Compras - resumen por operación',per(f.desde,f.hasta)+filt+(f.vendedor?' · Vendedor '+((S.vendedores||[]).find(x=>x.ID===f.vendedor)||{}).USUARIO:''),bl);
+}
+const sumK=(rows,k)=>Math.round(rows.reduce((a,x)=>a+num(x[k]),0)*100)/100;
+const T6={NIU:'07',KGM:'01',GRM:'06'};
+async function repRegV(){
+  const f={desde:$('#rD').value,hasta:$('#rH').value},r=await rpc('registro_ventas',{f}),rows=r.rows;let n=0;
+  const cols=[{h:'N° correlativo',t:'n',v:()=>++n},{h:'Fecha de emisión',t:'d',v:x=>x.FECHA},{h:'Fecha de vencimiento o pago',t:'d',v:x=>x.FECHA_VENC},{h:'Tipo de comprobante (T.10)',v:x=>x.TIPO_COMP},{h:'Serie',v:x=>x.SERIE},{h:'Número',v:x=>x.NUMERO},
+   {h:'Tipo doc. identidad cliente (T.2)',v:x=>x.CLI_TIPO_DOC},{h:'N° doc. identidad (RUC/DNI)',v:x=>x.CLI_NRO_DOC},{h:'Apellidos y nombres / razón social',v:x=>x.CLI_NOMBRE},
+   {h:'Valor facturado exportación',t:'m',v:x=>x.EXPORTACION},{h:'Base imponible operación gravada',t:'m',v:x=>x.BASE_GRAVADA},{h:'Operación exonerada',t:'m',v:x=>x.EXONERADA},{h:'Operación inafecta',t:'m',v:x=>x.INAFECTA},{h:'ISC',t:'m',v:x=>x.ISC},{h:'IGV y/o IPM',t:'m',v:x=>x.IGV},{h:'ICBPER',t:'m',v:x=>x.ICBPER},{h:'Otros tributos y cargos',t:'m',v:x=>x.OTROS},{h:'Importe total',t:'m',v:x=>x.TOTAL},
+   {h:'Moneda',v:x=>x.MONEDA},{h:'Tipo de cambio',t:'x',v:x=>x.TIPO_CAMBIO||''},{h:'Modifica: fecha',t:'d',v:x=>x.MOD_FECHA},{h:'Modifica: tipo',v:x=>x.MOD_TIPO},{h:'Modifica: serie',v:x=>x.MOD_SERIE},{h:'Modifica: número',v:x=>x.MOD_NUMERO},{h:'Estado',t:'b',v:x=>x.ESTADO==='ANULADA'?'ANULADA':''}];
+  const KM={'Valor facturado exportación':'EXPORTACION','Base imponible operación gravada':'BASE_GRAVADA','Operación exonerada':'EXONERADA','Operación inafecta':'INAFECTA','ISC':'ISC','IGV y/o IPM':'IGV','ICBPER':'ICBPER','Otros tributos y cargos':'OTROS','Importe total':'TOTAL'},foot=cols.map(c=>c.h==='Fecha de emisión'?'TOTALES':KM[c.h]?sumK(rows,KM[c.h]):'');
+  renderRep('Registro de ventas e ingresos - Formato 14.1',per(f.desde,f.hasta)+' · Una fila por comprobante',[
+    B.kp([['Comprobantes',String(rows.length)],['Base gravada',M(sumK(rows,'BASE_GRAVADA'))],['IGV',M(sumK(rows,'IGV'))],['Importe total',M(sumK(rows,'TOTAL'))]]),
+    B.tb(cols,rows,foot),
+    B.note('Formato 14.1 del Registro de Ventas e Ingresos (RS 234-2006/SUNAT y modificatorias). Solo incluye facturas, boletas, notas de crédito y débito; las notas de pedido no son comprobantes y no van en este registro. Las notas de crédito salen en negativo y los documentos anulados con importes en cero. Las boletas se listan una por una (la norma permite consolidarlas por día: confírmalo con tu contador). Para la declaración mensual (PLE/PDT) lleva este detalle a tu contador.')]);
+}
+async function repRegC(){
+  const f={desde:$('#rD').value,hasta:$('#rH').value},r=await rpc('registro_compras',{f}),rows=r.rows;let n=0;
+  const cols=[{h:'N° correlativo',t:'n',v:()=>++n},{h:'Fecha de emisión',t:'d',v:x=>x.FECHA},{h:'Fecha de vencimiento o pago',t:'d',v:x=>x.FECHA_VENC},{h:'Tipo de comprobante (T.10)',v:x=>x.TIPO_COMP},{h:'Serie',v:x=>x.SERIE},{h:'Número',v:x=>x.NUMERO},
+   {h:'Tipo doc. identidad proveedor (T.2)',v:x=>x.PRV_TIPO_DOC},{h:'N° doc. identidad (RUC)',v:x=>x.PRV_NRO_DOC},{h:'Apellidos y nombres / razón social',v:x=>x.PRV_NOMBRE},
+   {h:'Base imponible gravada (con crédito fiscal)',t:'m',v:x=>x.BASE_GRAVADA},{h:'IGV (crédito fiscal)',t:'m',v:x=>x.IGV},{h:'Adquisiciones no gravadas',t:'m',v:x=>x.NO_GRAVADAS},{h:'ISC',t:'m',v:x=>x.ISC},{h:'Otros tributos y cargos',t:'m',v:x=>x.OTROS},{h:'Importe total',t:'m',v:x=>x.TOTAL},
+   {h:'Moneda',v:x=>x.MONEDA},{h:'Modifica: fecha',t:'d',v:x=>x.MOD_FECHA},{h:'Modifica: tipo',v:x=>x.MOD_TIPO},{h:'Modifica: serie',v:x=>x.MOD_SERIE},{h:'Modifica: número',v:x=>x.MOD_NUMERO},{h:'Estado',t:'b',v:x=>x.ESTADO==='ANULADA'?'ANULADA':''}];
+  const KM={'Base imponible gravada (con crédito fiscal)':'BASE_GRAVADA','IGV (crédito fiscal)':'IGV','Adquisiciones no gravadas':'NO_GRAVADAS','ISC':'ISC','Otros tributos y cargos':'OTROS','Importe total':'TOTAL'},foot=cols.map(c=>c.h==='Fecha de emisión'?'TOTALES':KM[c.h]?sumK(rows,KM[c.h]):'');
+  renderRep('Registro de compras - Formato 8.1',per(f.desde,f.hasta)+' · Una fila por comprobante',[
+    B.kp([['Comprobantes',String(rows.length)],['Base con crédito fiscal',M(sumK(rows,'BASE_GRAVADA'))],['IGV (crédito fiscal)',M(sumK(rows,'IGV'))],['Importe total',M(sumK(rows,'TOTAL'))]]),
+    B.tb(cols,rows,foot),
+    B.note('Formato 8.1 del Registro de Compras (RS 234-2006/SUNAT y modificatorias). Incluye facturas, notas de crédito/débito y recibos por honorarios (tipos 01, 07, 08 y 12); las notas de pedido y las boletas o tickets no dan derecho a crédito fiscal y no se incluyen'+(r.excluidas?' ('+r.excluidas+' compra(s) del período quedaron fuera por ese motivo; las ves en "Compras por artículo")':'')+'. Todas las compras con IGV se muestran como destinadas a operaciones gravadas; si tienes compras de destino mixto, no gravado o con detracción, tu contador debe reclasificarlas. Las notas de crédito salen en negativo.')]);
+}
+async function repArt(v){
+  const f={desde:$('#rD').value,hasta:$('#rH').value,comp:$('#rC').value,anuladas:$('#rAn').value==='1'};
+  if(v)f.vendedor=$('#rV').value;
+  const rows=await rpc(v?'detalle_ventas':'detalle_compras',{f}),an=f.anuladas;let n=0;
+  const cols=[{h:'N°',t:'n',v:()=>++n},{h:'Fecha',t:'d',v:x=>x.FECHA}];
+  if(v)cols.push({h:'Hora',v:x=>x.HORA});
+  cols.push({h:'Condición',t:'b',f:x=>x==='CON'?'<span class="badge b-si">CON</span>':'<span class="badge b-no">SIN</span>',v:x=>x.CONDICION},{h:'Tipo comp.',v:x=>x.TIPO_COMP},{h:'Serie',v:x=>x.SERIE},{h:'Número',v:x=>x.NUMERO},{h:'N° interno',v:x=>x.N_INTERNO},
+   v?{h:'Tipo doc. cliente',v:x=>x.CLI_TIPO_DOC}:{h:'Tipo doc. proveedor',v:x=>x.PRV_TIPO_DOC},v?{h:'N° doc. cliente',v:x=>x.CLI_NRO_DOC}:{h:'N° doc. proveedor',v:x=>x.PRV_NRO_DOC},v?{h:'Cliente',v:x=>x.CLIENTE}:{h:'Proveedor',v:x=>x.PROVEEDOR},
+   {h:'Código',v:x=>x.CODIGO},{h:'Producto',v:x=>x.PRODUCTO},{h:'Unidad',v:x=>x.UNIDAD},{h:'Cantidad',t:'q',v:x=>x.CANTIDAD});
+  if(v)cols.push({h:'Valor unitario (sin IGV)',t:'m',v:x=>x.VALOR_UNIT},{h:'Precio unitario',t:'m',v:x=>x.PRECIO_UNIT},{h:'Descuento',t:'m',v:x=>x.DESCUENTO},{h:'Valor de venta',t:'m',v:x=>x.VALOR_VENTA},{h:'IGV',t:'m',v:x=>x.IGV},{h:'Importe',t:'m',v:x=>x.IMPORTE});
+  else cols.push({h:'Costo unitario',t:'m',v:x=>x.COSTO_UNIT},{h:'Valor de compra',t:'m',v:x=>x.VALOR_COMPRA},{h:'IGV',t:'m',v:x=>x.IGV},{h:'Importe',t:'m',v:x=>x.IMPORTE});
+  cols.push({h:'Lote',v:x=>x.LOTE},{h:'Vence',t:'d',v:x=>x.FECHA_VENC},{h:'Almacén',v:x=>x.ALMACEN});
+  if(v)cols.push({h:'Vendedor',v:x=>x.VENDEDOR});
+  cols.push({h:v?'Registró':'Registró la compra',v:x=>x.REGISTRO});
+  if(v)cols.push({h:'Costo unitario',t:'m',v:x=>x.COSTO_UNIT},{h:'Costo total',t:'m',v:x=>x.COSTO_TOTAL},{h:'Utilidad',t:'m',v:x=>x.UTILIDAD});
+  if(an)cols.push({h:'Estado',v:x=>x.ESTADO});
+  const sum=k=>sumK(rows,k),foot=cols.map(c=>c.h==='Fecha'?'TOTAL':c.h==='Cantidad'?sum('CANTIDAD'):c.h==='Valor de venta'?sum('VALOR_VENTA'):c.h==='Valor de compra'?sum('VALOR_COMPRA'):c.h==='IGV'?sum('IGV'):c.h==='Importe'?sum('IMPORTE'):c.h==='Descuento'?sum('DESCUENTO'):c.h==='Costo total'?sum('COSTO_TOTAL'):c.h==='Utilidad'?sum('UTILIDAD'):'');
+  const docs=new Set(rows.map(x=>x.N_INTERNO)).size;
+  renderRep(v?'Registro de ventas por artículo':'Registro de compras por artículo',per(f.desde,f.hasta)+' · Una fila por artículo de cada comprobante'+(f.comp==='SI'?' · Solo CON comprobante':f.comp==='NO'?' · Solo NOTAS DE PEDIDO':''),[
+    B.kp([['Documentos',String(docs)],['Líneas (artículos)',String(rows.length)],['Unidades',fq(sum('CANTIDAD'))],['Importe',M(sum('IMPORTE'))]]),
+    B.tb(cols,rows,foot),
+    B.note('Este registro es de control interno (no reemplaza al Registro de '+(v?'Ventas 14.1':'Compras 8.1')+'). Un comprobante con varios artículos aparece en varias filas, una por artículo. Las notas de crédito salen en negativo.')]);
+}
+const mesFin=m=>{const [a,b]=m.split('-').map(Number);return m+'-'+String(new Date(a,b,0).getDate()).padStart(2,'0')};
+const T12={VENTA:['01','VENTA'],COMPRA:['02','COMPRA'],NC_VENTA:['05','DEVOLUCIÓN RECIBIDA'],NC_COMPRA:['06','DEVOLUCIÓN ENTREGADA'],INV_INICIAL:['16','SALDO INICIAL'],ANUL_VENTA:['99','ANULACIÓN DE VENTA'],ANUL_COMPRA:['99','ANULACIÓN DE COMPRA']};
+async function repLibro(){
+  const m=$('#rM').value;if(!m)return toast('Elige el mes.',true);
+  const f={desde:m+'-01',hasta:mesFin(m)},tx=($('#rP').value||'').trim();
+  if(tx){const p=findProd(tx);if(!p)return toast('Producto no reconocido.',true);f.producto_id=p.ID_PRODUCTO}
+  const r=await rpc('libro_inventario',{f}),E=r.estab||{},bl=[],res=[];let totV=0;
+  r.productos.forEach(p=>{
+    const ini=p.INI,rows=[];
+    if(ini)rows.push({FECHA:f.desde,DT:'00',DS:'',DN:'',TO:'16',D:'SALDO INICIAL',EC:ini.CANT,ECU:ini.CU,ET:ini.TOTAL,SC:'',SCU:'',ST:'',KC:ini.CANT,KCU:ini.CU,KT:ini.TOTAL});
+    p.MOVS.forEach(k=>{const t=T12[k.TIPO_MOV]||['99',String(k.TIPO_MOV||'').replace(/_/g,' ')];rows.push({FECHA:k.FECHA,DT:k.DOC_TIPO||'00',DS:k.DOC_SERIE||'',DN:k.DOC_NUMERO||k.DOC_REF||'',TO:t[0],D:t[1]+(k.OBS?' · '+k.OBS:''),EC:k.ENT_CANT,ECU:k.ENT_CU,ET:k.ENT_TOTAL,SC:k.SAL_CANT,SCU:k.SAL_CU,ST:k.SAL_TOTAL,KC:k.SALDO_CANT,KCU:k.SALDO_CU,KT:k.SALDO_TOTAL})});
+    const ent=rows.reduce((a,x)=>a+num(x.EC),0),entV=rows.reduce((a,x)=>a+num(x.ET),0),sal=rows.reduce((a,x)=>a+num(x.SC),0),salV=rows.reduce((a,x)=>a+num(x.ST),0);
+    const last=rows.length?rows[rows.length-1]:{KC:0,KCU:0,KT:0};totV+=num(last.KT);
+    const u=T6[p.UNIDAD_SUNAT]||'99';
+    bl.push(B.kp([['Establecimiento',(E.CODIGO||'0000')+' · '+(E.NOMBRE||'')],['Código de la existencia',p.CODIGO],['Tipo de existencia (T.5)','01 · MERCADERÍA'],['Descripción',p.NOMBRE],['Unidad de medida (T.6)',u+' · '+(p.UNIDAD||p.UNIDAD_SUNAT||'')],['Método de valuación','PROMEDIO PONDERADO']]));
+    bl.push(B.tb([{h:'Fecha',t:'d',v:x=>x.FECHA},{h:'Tipo doc. (T.10)',v:x=>x.DT},{h:'Serie',v:x=>x.DS},{h:'Número',v:x=>x.DN},{h:'Tipo de operación (T.12)',v:x=>x.TO},{h:'Detalle',v:x=>x.D},
+      {h:'Entradas: cantidad',t:'q',v:x=>x.EC},{h:'Entradas: costo unitario',t:'m',v:x=>x.ECU},{h:'Entradas: costo total',t:'m',v:x=>x.ET},
+      {h:'Salidas: cantidad',t:'q',v:x=>x.SC},{h:'Salidas: costo unitario',t:'m',v:x=>x.SCU},{h:'Salidas: costo total',t:'m',v:x=>x.ST},
+      {h:'Saldo final: cantidad',t:'q',v:x=>x.KC},{h:'Saldo final: costo unitario',t:'m',v:x=>x.KCU},{h:'Saldo final: costo total',t:'m',v:x=>x.KT}],rows,['TOTALES','','','','','',ent,'',entV,sal,'',salV,last.KC,'',last.KT]));
+    res.push({p,ini:ini?num(ini.CANT):0,iniV:ini?num(ini.TOTAL):0,ent:ent-(ini?num(ini.CANT):0),entV:entV-(ini?num(ini.TOTAL):0),sal,salV,fin:num(last.KC),finV:num(last.KT),cu:num(last.KCU),u});
+  });
+  const rb=B.tb([{h:'Código',v:x=>x.p.CODIGO},{h:'Descripción',v:x=>x.p.NOMBRE},{h:'Unidad (T.6)',v:x=>x.u},{h:'Saldo inicial: cantidad',t:'q',v:x=>x.ini},{h:'Saldo inicial: valor',t:'m',v:x=>x.iniV},{h:'Entradas: cantidad',t:'q',v:x=>x.ent},{h:'Entradas: valor',t:'m',v:x=>x.entV},{h:'Salidas: cantidad',t:'q',v:x=>x.sal},{h:'Salidas: valor',t:'m',v:x=>x.salV},{h:'Saldo final: cantidad',t:'q',v:x=>x.fin},{h:'Costo unitario final',t:'m',v:x=>x.cu},{h:'Saldo final: valor',t:'m',v:x=>x.finV}],res,['TOTAL','','','',res.reduce((a,x)=>a+x.iniV,0),'',res.reduce((a,x)=>a+x.entV,0),'',res.reduce((a,x)=>a+x.salV,0),'',"",totV]);
+  const hs=B.h('Resumen por producto'),nt=B.note('Una fila por producto con su saldo inicial, movimientos y saldo final del mes.');
+  [hs,nt,rb].forEach(b=>{b.sheet='Resumen por producto';b.sec=1;b.secTitle='Resumen por producto'});
+  renderRep('Registro de inventario permanente valorizado - Formato 13.1','Mes '+m+' · '+(tx?'Producto '+tx:r.productos.length+' producto(s)')+' · Método de valuación: promedio ponderado',
+    [B.kp([['Productos',String(r.productos.length)],['Valor del inventario al cierre',M(totV)]])].concat(bl.length?bl:[B.note('No hay productos con movimientos o saldo en ese mes.')]).concat(res.length?[hs,nt,rb]:[]).concat([B.note('Formato 13.1 (RS 234-2006/SUNAT y modificatorias). Cada producto lleva su cabecera y sus movimientos del mes; el saldo inicial es el saldo al cierre del mes anterior (operación 16). Las operaciones sin código propio (ajustes, anulaciones) salen como 99 - Otros con su detalle; los traslados entre almacenes no afectan el saldo total y no se muestran. Código de unidad (T.6) solo para unidades conocidas (NIU 07, KGM 01, GRM 06); en las demás sale 99: revísalo con tu contador. Debes llevar este registro solo si tu régimen y tus ingresos lo exigen (confírmalo con tu contador).')]));
 }
 async function repCaja(){
   const f={desde:$('#rD').value,hasta:$('#rH').value};
@@ -1898,12 +2032,12 @@ async function repCaja(){
   const drows=Object.values(dias).sort((a,b)=>a.f<b.f?-1:1);
   const dcols=[{h:'Fecha',t:'d',v:x=>x.f}].concat(medios.map(m=>({h:m,t:'m',v:x=>x.m[m]||0}))).concat([{h:'TOTAL',t:'m',v:x=>x.t},{h:'Con comprobante',t:'m',v:x=>x.con},{h:'Notas de pedido',t:'m',v:x=>x.sin}]);
   const dfoot=dcols.map((c,i)=>i===0?'TOTAL':c.h==='TOTAL'?tot:c.h==='Con comprobante'?con:c.h==='Notas de pedido'?tot-con:medios.includes(c.h)?ent.filter(e=>e.medio===c.h).reduce((a,e)=>a+e.monto,0):'');
-  renderRep('Reporte de caja — cobros por medio de pago',per(f.desde,f.hasta)+' · Una venta pagada con varios medios se reparte en cada uno · Las notas de crédito restan',[
+  renderRep('Caja - detalle de cobros',per(f.desde,f.hasta)+' · Una venta pagada con varios medios se reparte en cada uno · Las notas de crédito restan',[
     B.kp([['Total cobrado',M(tot)],['Con comprobante',M(con)],['Notas de pedido',M(tot-con)],['Ventas',String(docs.length)]]),
+    B.h('Detalle de cobros'),B.tb([{h:'Fecha',t:'d',v:e=>e.d.FECHA},{h:'N° interno',v:e=>e.d.ID_VENTA},{h:'Cliente',v:e=>e.d.TERCERO},{h:'Vendedor',v:e=>e.d.VENDEDOR},{h:'Medio de pago',v:e=>e.medio},{h:'Condición',v:e=>e.con?'CON':'SIN'},{h:'Comprobante',v:e=>compTxt(e.d)},{h:'Monto',t:'m',v:e=>e.monto}],ent,['','','','','','','TOTAL',tot]),
     B.h('Resumen por medio de pago'),B.tb([{h:'Medio de pago',v:x=>x[0]},{h:'N° cobros',t:'n',v:x=>x[1].n},{h:'Con comprobante',t:'m',v:x=>x[1].con},{h:'Notas de pedido',t:'m',v:x=>x[1].sin},{h:'Total',t:'m',v:x=>x[1].t},{h:'% del total',v:x=>tot?(x[1].t/tot*100).toFixed(1)+'%':'0%'}],Object.entries(pm),['TOTAL',ent.length,con,tot-con,tot,'']),
-    B.h('Caja diaria por medio de pago'),B.tb(dcols,drows,dfoot),
-    B.h('Detalle de cobros'),B.tb([{h:'Fecha',t:'d',v:e=>e.d.FECHA},{h:'N° interno',v:e=>e.d.ID_VENTA},{h:'Cliente',v:e=>e.d.TERCERO},{h:'Vendedor',v:e=>e.d.VENDEDOR},{h:'Medio de pago',v:e=>e.medio},{h:'Condición',v:e=>e.con?'CON':'SIN'},{h:'Comprobante',v:e=>compTxt(e.d)},{h:'Monto',t:'m',v:e=>e.monto}],ent,['','','','','','','TOTAL',tot])
-  ]);
+    B.h('Caja diaria por medio de pago'),B.tb(dcols,drows,dfoot)
+  ].map((b,i)=>{if(i>=3){b.sheet='Resúmenes de caja';b.sec=1;b.secTitle='Resúmenes por medio de pago y por día'}return b}));
 }
 async function repRot(){
   const f={desde:$('#rD').value,hasta:$('#rH').value,categoria:$('#rCat').value};
