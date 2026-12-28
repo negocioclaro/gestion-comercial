@@ -1889,7 +1889,7 @@ async function repParams(){
   if(k==='rv'||k==='rc')h=dr(mesIni(),S.hoy);
   if(k==='va')h=dr(mesIni(),S.hoy)+`<label>Comprobante<select id="rC"><option value="">Todos</option><option value="SI">Solo CON comprobante</option><option value="NO">Solo NOTAS DE PEDIDO</option></select></label><label>Vendedor<select id="rV"><option value="">Todos</option>${(S.vendedores||[]).map(x=>`<option value="${x.ID}">${esc(x.USUARIO)}</option>`).join('')}</select></label><label>Anuladas<select id="rAn"><option value="0">No incluir</option><option value="1">Incluir (marcadas)</option></select></label>`;
   if(k==='ca')h=dr(mesIni(),S.hoy)+`<label>Comprobante<select id="rC"><option value="">Todos</option><option value="SI">Solo CON comprobante</option><option value="NO">Solo NOTAS DE PEDIDO</option></select></label><label>Anuladas<select id="rAn"><option value="0">No incluir</option><option value="1">Incluir (marcadas)</option></select></label>`;
-  if(k==='libro')h=`<label>Mes<input type="month" id="rM" value="${S.hoy.slice(0,7)}"></label><label style="min-width:230px">Producto (vacío = todos)<input id="rP" list="dlProd"></label>`;
+  if(k==='libro')h=`<label>Mes<input type="month" id="rM" value="${S.hoy.slice(0,7)}"></label><label style="min-width:230px">Producto (vacío = todos)<input id="rP" list="dlProd"></label><label>Llevado<select id="rLl"><option value="E">Electrónico (PLE)</option><option value="F">Físico (hojas)</option></select></label><label>Tipo de existencia<select id="rTe">${Object.entries(TEX).map(([c,n])=>`<option value="${c}">${c} · ${n}</option>`).join('')}</select></label>`;
   if(k==='caja')h=dr(S.hoy,S.hoy);
   if(k==='rotacion')h=dr(mesIni(),S.hoy)+cat;
   if(k==='venc')h=`<label>Alertar a (días)<input type="number" id="rDias" value="${esc(S.cfg.ALERTA_VENC_DIAS||30)}"></label><label>Mostrar<select id="rE"><option value="">Todos los lotes</option><option value="ALERTA">Vencidos y por vencer</option><option value="VENCIDO">Solo vencidos</option></select></label>`;
@@ -1946,7 +1946,8 @@ async function repDocs(v){
   renderRep(v?'Ventas - resumen por operación':'Compras - resumen por operación',per(f.desde,f.hasta)+filt+(f.vendedor?' · Vendedor '+((S.vendedores||[]).find(x=>x.ID===f.vendedor)||{}).USUARIO:''),bl);
 }
 const sumK=(rows,k)=>Math.round(rows.reduce((a,x)=>a+num(x[k]),0)*100)/100;
-const T6={NIU:'07',KGM:'01',GRM:'06'};
+const T6F={KGM:'01',LBR:'02',TNE:'04',GRM:'06',NIU:'07',C62:'07',LTR:'08',GLL:'09',BLL:'10',CA:'11',BX:'12',MLL:'13',MTQ:'14',MTR:'15'};
+const TEX={'01':'MERCADERÍA','02':'PRODUCTO TERMINADO','03':'MATERIAS PRIMAS Y AUXILIARES - MATERIALES','04':'ENVASES Y EMBALAJES','05':'SUMINISTROS DIVERSOS','99':'OTROS'};
 async function repRegV(){
   const f={desde:$('#rD').value,hasta:$('#rH').value},r=await rpc('registro_ventas',{f}),rows=r.rows;let n=0;
   const cols=[{h:'N° correlativo',t:'n',v:()=>++n},{h:'Fecha de emisión',t:'d',v:x=>x.FECHA},{h:'Fecha de vencimiento o pago',t:'d',v:x=>x.FECHA_VENC},{h:'Tipo de comprobante (T.10)',v:x=>x.TIPO_COMP},{h:'Serie',v:x=>x.SERIE},{h:'Número',v:x=>x.NUMERO},
@@ -1995,20 +1996,38 @@ async function repArt(v){
     B.note('Este registro es de control interno (no reemplaza al Registro de '+(v?'Ventas 14.1':'Compras 8.1')+'). Un comprobante con varios artículos aparece en varias filas, una por artículo. Las notas de crédito salen en negativo.')]);
 }
 const mesFin=m=>{const [a,b]=m.split('-').map(Number);return m+'-'+String(new Date(a,b,0).getDate()).padStart(2,'0')};
-const T12={VENTA:['01','VENTA'],COMPRA:['02','COMPRA'],NC_VENTA:['05','DEVOLUCIÓN RECIBIDA'],NC_COMPRA:['06','DEVOLUCIÓN ENTREGADA'],INV_INICIAL:['16','SALDO INICIAL'],ANUL_VENTA:['99','ANULACIÓN DE VENTA'],ANUL_COMPRA:['99','ANULACIÓN DE COMPRA']};
+function opT12(k,el){
+  const o=String(k.OBS||''),t=k.TIPO_MOV;
+  if(t==='VENTA')return el?['01','VENTA NACIONAL']:['01','VENTA'];
+  if(t==='COMPRA')return el?['02','COMPRA NACIONAL']:['02','COMPRA'];
+  if(t==='INV_INICIAL')return['16','SALDO INICIAL'];
+  if(t==='NC_VENTA')return el?['24','ENTRADA POR DEVOLUCIÓN DEL CLIENTE']:['05','DEVOLUCIÓN RECIBIDA'];
+  if(t==='NC_COMPRA')return el?['25','SALIDA POR DEVOLUCIÓN AL PROVEEDOR']:['06','DEVOLUCIÓN ENTREGADA'];
+  if(t==='ANUL_VENTA')return['99','OTROS · ANULACIÓN DE VENTA'];
+  if(t==='ANUL_COMPRA')return['99','OTROS · ANULACIÓN DE COMPRA'];
+  if(/merma/i.test(o))return['13','MERMAS'];
+  if(/desmedro/i.test(o))return['14','DESMEDROS'];
+  if(/destruc/i.test(o))return['15','DESTRUCCIÓN'];
+  if(/donaci/i.test(o))return['09','DONACIÓN'];
+  if(/premio/i.test(o))return['08','PREMIO'];
+  if(/bonific|promoci/i.test(o))return el?['07','BONIFICACIÓN']:['07','PROMOCIÓN'];
+  if(/consumo|retiro|uso interno/i.test(o))return['12','RETIRO'];
+  if(/^AJUSTE/.test(t))return el?['28','AJUSTE POR DIFERENCIA DE INVENTARIO']:['99','OTROS · AJUSTE DE INVENTARIO'];
+  return['99','OTROS · '+String(t||'').replace(/_/g,' ')];
+}
 async function repLibro(){
   const m=$('#rM').value;if(!m)return toast('Elige el mes.',true);
-  const f={desde:m+'-01',hasta:mesFin(m)},tx=($('#rP').value||'').trim();
+  const f={desde:m+'-01',hasta:mesFin(m)},tx=($('#rP').value||'').trim(),el=$('#rLl').value==='E',te=$('#rTe').value;
   if(tx){const p=findProd(tx);if(!p)return toast('Producto no reconocido.',true);f.producto_id=p.ID_PRODUCTO}
   const r=await rpc('libro_inventario',{f}),E=r.estab||{},bl=[],res=[];let totV=0;
   r.productos.forEach(p=>{
     const ini=p.INI,rows=[];
     if(ini)rows.push({FECHA:f.desde,DT:'00',DS:'',DN:'',TO:'16',D:'SALDO INICIAL',EC:ini.CANT,ECU:ini.CU,ET:ini.TOTAL,SC:'',SCU:'',ST:'',KC:ini.CANT,KCU:ini.CU,KT:ini.TOTAL});
-    p.MOVS.forEach(k=>{const t=T12[k.TIPO_MOV]||['99',String(k.TIPO_MOV||'').replace(/_/g,' ')];rows.push({FECHA:k.FECHA,DT:k.DOC_TIPO||'00',DS:k.DOC_SERIE||'',DN:k.DOC_NUMERO||k.DOC_REF||'',TO:t[0],D:t[1]+(k.OBS?' · '+k.OBS:''),EC:k.ENT_CANT,ECU:k.ENT_CU,ET:k.ENT_TOTAL,SC:k.SAL_CANT,SCU:k.SAL_CU,ST:k.SAL_TOTAL,KC:k.SALDO_CANT,KCU:k.SALDO_CU,KT:k.SALDO_TOTAL})});
+    p.MOVS.forEach(k=>{const t=opT12(k,el);rows.push({FECHA:k.FECHA,DT:k.DOC_TIPO||'00',DS:k.DOC_SERIE||'',DN:k.DOC_NUMERO||k.DOC_REF||'',TO:t[0],D:t[1]+(k.OBS?' · '+k.OBS:''),EC:k.ENT_CANT,ECU:k.ENT_CU,ET:k.ENT_TOTAL,SC:k.SAL_CANT,SCU:k.SAL_CU,ST:k.SAL_TOTAL,KC:k.SALDO_CANT,KCU:k.SALDO_CU,KT:k.SALDO_TOTAL})});
     const ent=rows.reduce((a,x)=>a+num(x.EC),0),entV=rows.reduce((a,x)=>a+num(x.ET),0),sal=rows.reduce((a,x)=>a+num(x.SC),0),salV=rows.reduce((a,x)=>a+num(x.ST),0);
     const last=rows.length?rows[rows.length-1]:{KC:0,KCU:0,KT:0};totV+=num(last.KT);
-    const u=T6[p.UNIDAD_SUNAT]||'99';
-    bl.push(B.kp([['Establecimiento',(E.CODIGO||'0000')+' · '+(E.NOMBRE||'')],['Código de la existencia',p.CODIGO],['Tipo de existencia (T.5)','01 · MERCADERÍA'],['Descripción',p.NOMBRE],['Unidad de medida (T.6)',u+' · '+(p.UNIDAD||p.UNIDAD_SUNAT||'')],['Método de valuación','PROMEDIO PONDERADO']]));
+    const u=el?(p.UNIDAD_SUNAT||'NIU'):(T6F[p.UNIDAD_SUNAT]||'99');
+    bl.push(B.kp([['Establecimiento',(E.CODIGO||'0000')+' · '+(E.NOMBRE||'')],['Código de la existencia',p.CODIGO],['Tipo de existencia (T.5)',te+' · '+TEX[te]],['Descripción',p.NOMBRE],['Unidad de medida (T.6)',u+' · '+(p.UNIDAD||p.UNIDAD_SUNAT||'')],['Método de valuación (T.14)',el?'1 · PROMEDIO PONDERADO':'PROMEDIO PONDERADO']].concat(el?[['Catálogo de existencias (T.13)',p.COD_SUNAT?'1 · NACIONES UNIDAS ('+p.COD_SUNAT+')':'9 · OTROS (código propio)']]:[])));
     bl.push(B.tb([{h:'Fecha',t:'d',v:x=>x.FECHA},{h:'Tipo doc. (T.10)',v:x=>x.DT},{h:'Serie',v:x=>x.DS},{h:'Número',v:x=>x.DN},{h:'Tipo de operación (T.12)',v:x=>x.TO},{h:'Detalle',v:x=>x.D},
       {h:'Entradas: cantidad',t:'q',v:x=>x.EC},{h:'Entradas: costo unitario',t:'m',v:x=>x.ECU},{h:'Entradas: costo total',t:'m',v:x=>x.ET},
       {h:'Salidas: cantidad',t:'q',v:x=>x.SC},{h:'Salidas: costo unitario',t:'m',v:x=>x.SCU},{h:'Salidas: costo total',t:'m',v:x=>x.ST},
@@ -2019,7 +2038,7 @@ async function repLibro(){
   const hs=B.h('Resumen por producto'),nt=B.note('Una fila por producto con su saldo inicial, movimientos y saldo final del mes.');
   [hs,nt,rb].forEach(b=>{b.sheet='Resumen por producto';b.sec=1;b.secTitle='Resumen por producto'});
   renderRep('Registro de inventario permanente valorizado - Formato 13.1','Mes '+m+' · '+(tx?'Producto '+tx:r.productos.length+' producto(s)')+' · Método de valuación: promedio ponderado',
-    [B.kp([['Productos',String(r.productos.length)],['Valor del inventario al cierre',M(totV)]])].concat(bl.length?bl:[B.note('No hay productos con movimientos o saldo en ese mes.')]).concat(res.length?[hs,nt,rb]:[]).concat([B.note('Formato 13.1 (RS 234-2006/SUNAT y modificatorias). Cada producto lleva su cabecera y sus movimientos del mes; el saldo inicial es el saldo al cierre del mes anterior (operación 16). Las operaciones sin código propio (ajustes, anulaciones) salen como 99 - Otros con su detalle; los traslados entre almacenes no afectan el saldo total y no se muestran. Código de unidad (T.6) solo para unidades conocidas (NIU 07, KGM 01, GRM 06); en las demás sale 99: revísalo con tu contador. Debes llevar este registro solo si tu régimen y tus ingresos lo exigen (confírmalo con tu contador).')]));
+    [B.kp([['Productos',String(r.productos.length)],['Valor del inventario al cierre',M(totV)]])].concat(bl.length?bl:[B.note('No hay productos con movimientos o saldo en ese mes.')]).concat(res.length?[hs,nt,rb]:[]).concat([B.note('Formato 13.1 (RS 234-2006/SUNAT y modificatorias). Códigos según el llevado elegido: '+(el?'electrónico (Tabla 6 con códigos de unidad SUNAT, Tabla 12 de operaciones del PLE, Tabla 13 catálogo y Tabla 14 método)':'físico (Tabla 6 con códigos 01-15 y 99, Tabla 12 de operaciones física)')+'. Cada producto lleva su cabecera y los movimientos del mes; el saldo inicial es el saldo al cierre del mes anterior (operación 16). Los ajustes se codifican según la observación (merma, desmedro, donación, etc.); si no se reconoce salen como 99 Otros con su detalle. Los traslados entre almacenes no cambian el saldo total y no se muestran. El tipo de existencia se aplica a todos los productos del reporte (01 mercadería por defecto): si manejas insumos o envases, genera el libro por separado. Debes llevar este registro solo si tu régimen y tus ingresos lo exigen (confírmalo con tu contador).')]));
 }
 async function repCaja(){
   const f={desde:$('#rD').value,hasta:$('#rH').value};
