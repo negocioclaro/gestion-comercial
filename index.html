@@ -315,8 +315,8 @@ table.t tbody tr:hover td{background:#f8fffe}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* ============ CONEXIÓN: pega aquí los 2 datos de tu proyecto de Supabase ============ */
-const SB_URL='https://vdoeyqpoqhqgtyxogyiz.supabase.co';          // ej. https://abcdxyz.supabase.co
-const SB_KEY='sb_publishable_P9HtSr0trFvItuDj6sbk0w_ckFdcp0g';    // la clave 'publishable' (o 'anon'). NUNCA la 'secret' ni la 'service_role'
+const SB_URL='PEGA_AQUI_TU_PROJECT_URL';          // ej. https://abcdxyz.supabase.co
+const SB_KEY='PEGA_AQUI_TU_CLAVE_PUBLISHABLE';    // la clave 'publishable' (o 'anon'). NUNCA la 'secret' ni la 'service_role'
 /* ============ BASE ============ */
 /** Nombre comercial del sistema: cámbialo aquí y se actualiza en toda la app. */
 const APP_NOMBRE='NegocioClaro';
@@ -988,10 +988,37 @@ function addItem(K){
   const p=K==='V'?'v':'c',tr=document.createElement('tr');
   tr.innerHTML=`<td><input class="prod" list="dlProd" placeholder="Código o nombre" oninput="onProd(this,'${K}')"></td>
   <td><select class="lsel" style="display:none"></select><input class="lote" placeholder="N° de lote" style="display:none"><input class="venc" type="date" title="Fecha de vencimiento" style="display:none;margin-top:3px"><span class="muted lnone">–</span></td>
-  <td class="almtd"><select class="asel" onchange="almRow(this.closest('tr'),'${K}')"></select>${K==='C'?'<input class="ubi" placeholder="Ubicación (ej. Estante 2)" style="margin-top:3px">':''}</td><td class="stk num muted">–</td><td><input class="qty" type="number" step="0.001" min="0" value="1" oninput="calc('${K}')"></td><td><input class="pr" type="number" step="0.01" min="0" oninput="calc('${K}')"></td><td class="sub num">0.00</td><td><button class="x" onclick="this.closest('tr').remove();calc('${K}')">✕</button></td>`;
+  <td class="almtd"><select class="asel" onchange="almRow(this.closest('tr'),'${K}')"></select>${K==='C'?'<input class="ubi" placeholder="Ubicación (ej. Estante 2)" style="margin-top:3px">':''}</td><td class="stk num muted">–</td><td><input class="qty" type="number" step="0.001" min="0" value="1" oninput="impClr(this);calc('${K}')"></td><td><input class="pr" type="number" step="0.01" min="0" oninput="impPr(this,'${K}')"></td><td class="sub num"><span class="subv">0.00</span><input class="imp" type="number" step="0.01" min="0" style="display:none;width:96px" title="Escribe cuánto va a pagar el cliente y se calcula la cantidad" oninput="onImp(this,'${K}')"></td><td><button class="x" onclick="this.closest('tr').remove();calc('${K}')">✕</button></td>`;
   $('#'+p+'Items').appendChild(tr);syncRow(tr,K);
   const bx=$('#'+p+'Box');bx.classList.toggle('noalm',K==='V'&&!almOn());bx.scrollTop=bx.scrollHeight;const q=tr.querySelector('.prod');if(q&&document.activeElement!==q&&bx.offsetParent)try{q.focus({preventScroll:true})}catch(e){}
 }
+const UNI_PESO=['KG','GR','LT','ML','MT','GAL','TN'];
+function impUI(tr,K,prod,s){
+  const im=tr.querySelector('.imp'),sv=tr.querySelector('.subv');if(!im||!sv)return;
+  const on=K==='V'&&S.cfg&&S.cfg.VENDE_IMPORTE&&prod&&prod.POR_IMPORTE;
+  im.style.display=on?'':'none';sv.style.display=on?'none':'';sv.textContent=s.toFixed(2);
+  if(on&&document.activeElement!==im)im.value=s.toFixed(2);
+}
+function impClr(inp){delete inp.closest('tr').dataset.imp}
+function onImp(inp,K){
+  const tr=inp.closest('tr'),pr=num(tr.querySelector('.pr').value),v=num(inp.value);
+  if(!(pr>0)){toast('Primero elige el producto (necesita un precio).',true);return}
+  if(v>0)tr.dataset.imp=String(v);else delete tr.dataset.imp;
+  tr.querySelector('.qty').value=v>0?Math.round(v/pr*1000)/1000:'';calc(K);
+}
+function impPr(inp,K){
+  const tr=inp.closest('tr'),pr=num(inp.value);
+  if(tr.dataset.imp&&pr>0)tr.querySelector('.qty').value=Math.round(num(tr.dataset.imp)/pr*1000)/1000;
+  calc(K);
+}
+async function setImporte(){
+  try{await rpc('guardar_vende_importe',{p_on:$('#gImp').value==='1'});await refresh();toast($('#gImp').value==='1'?'Venta por importe activada.':'Venta por importe desactivada.')}catch(e){toast(e.message||String(e),true)}
+}
+function pImpHook(){
+  const u=$('#pUni'),im=$('#pImp');if(!u||!im)return;
+  u.addEventListener('change',()=>{if(!$('#pId').value&&S.cfg.VENDE_IMPORTE)im.value=UNI_PESO.includes(u.value)?'SI':'NO'});
+}
+{const _rp=renderProd;renderProd=function(){const r=_rp.apply(this,arguments);pImpHook();return r}}
 function syncRow(tr,K){
   const pr=S.productos.find(x=>x.ID_PRODUCTO===tr.dataset.id),m=loteMode(K),on=pr&&ctrl(pr)&&m;
   const ls=tr.querySelector('.lsel'),lo=tr.querySelector('.lote'),ve=tr.querySelector('.venc');
@@ -1039,9 +1066,9 @@ function totales(K,entered){
 function calc(K){
   const p=K==='V'?'v':'c';let eG=0,eO=0;{const n=$$('#'+p+'Items tr').length;$('#'+p+'Cnt').textContent=n+(n===1?' ítem':' ítems')+(n>6?' · desplázate dentro del recuadro':'')}
   $$('#'+p+'Items tr').forEach(tr=>{
-    const q=num(tr.querySelector('.qty').value),pr=num(tr.querySelector('.pr').value),s=Math.round(q*pr*100)/100;
-    tr.querySelector('.sub').textContent=s.toFixed(2);
-    const prod=S.productos.find(x=>x.ID_PRODUCTO===tr.dataset.id);
+    const q=num(tr.querySelector('.qty').value),pr=num(tr.querySelector('.pr').value);
+    const prod=S.productos.find(x=>x.ID_PRODUCTO===tr.dataset.id),s=tr.dataset.imp?num(tr.dataset.imp):Math.round(q*pr*100)/100;
+    impUI(tr,K,prod,s);
     if(K==='V'&&prod&&grupoDe(prod)!=='GRAVADO')eO+=s;else eG+=s;
     tr.querySelector('.stk').style.color=(loteMode(K)==='S'&&prod&&prod.MANEJA_STOCK!==false&&q>(tr.dataset.stk!==undefined?num(tr.dataset.stk):prod.STOCK_ACTUAL))?'var(--red)':'';
   });
@@ -1059,6 +1086,7 @@ async function guardarDoc(K){
     const it={producto_id:tr.dataset.id,cantidad:Number(tr.querySelector('.qty').value)};
     {const sl=tr.querySelector('.asel'),ub=tr.querySelector('.ubi');if(sl&&sl.value&&S.alm.almacenes.length)it.almacen_id=sl.value;if(ub&&ub.value.trim()&&ub.style.display!=='none')it.ubicacion=ub.value.trim()}
     it[v?'precio_unit':'costo_unit']=Number(tr.querySelector('.pr').value);
+    if(v&&tr.dataset.imp&&it.cantidad>0){const imp=num(tr.dataset.imp);if(Math.round(it.cantidad*it.precio_unit*100)/100!==imp)it.precio_unit=Math.round(imp/it.cantidad*10000)/10000}
     const pr=S.productos.find(x=>x.ID_PRODUCTO===tr.dataset.id);
     if(ctrl(pr)&&mode==='E'){it.lote=tr.querySelector('.lote').value;it.venc=tr.querySelector('.venc').value}
     if(ctrl(pr)&&mode==='S'){const sv=tr.querySelector('.lsel').value;if(sv){const i=sv.lastIndexOf('|');it.lote=decodeURIComponent(sv.slice(0,i));it.venc=sv.slice(i+1)}}
@@ -1475,7 +1503,7 @@ function renderProd(){PC=0;
    <label>Código interno (opcional)<input id="pCod"></label><label>Código SUNAT (UNSPSC, 8 dígitos)<input id="pSun" maxlength="8" inputmode="numeric" placeholder="Ej. 51471500"></label><label class="w2">Nombre<input id="pNom"></label>
    <label>Marca<input id="pMar"></label><label>Presentación<input id="pPre2" placeholder="Ej. FRASCO 250 ML"></label><label>Categoría<input id="pCat" list="dlCat" placeholder="Elige o escribe una nueva"></label>
    <label>Unidad de venta<select id="pUni">${opts(S.listas.UNIDAD||['UND'])}</select></label><label>Stock mínimo<input type="number" step="0.001" id="pMin"></label>
-   <label>¿Controla LOTE?<select id="pLot"><option>NO</option><option>SI</option></select></label><label>¿Controla VENCIMIENTO?<select id="pVen"><option>NO</option><option>SI</option></select></label><label>Estado<select id="pEst"><option>ACTIVO</option><option>INACTIVO</option></select></label><label>¿Maneja stock?<select id="pMan"><option value="true">SI (producto)</option><option value="false">NO (servicio)</option></select></label><label style="${esRUS()?'display:none':''}">Afectación al IGV<select id="pAfe"><option value="10">Gravado (con IGV)</option><option value="20">Exonerado</option><option value="30">Inafecto</option></select></label></div>
+   <label style="${S.cfg.VENDE_IMPORTE?'':'display:none'}">Se vende por importe (peso / medida)<select id="pImp"><option>NO</option><option>SI</option></select></label><label>¿Controla LOTE?<select id="pLot"><option>NO</option><option>SI</option></select></label><label>¿Controla VENCIMIENTO?<select id="pVen"><option>NO</option><option>SI</option></select></label><label>Estado<select id="pEst"><option>ACTIVO</option><option>INACTIVO</option></select></label><label>¿Maneja stock?<select id="pMan"><option value="true">SI (producto)</option><option value="false">NO (servicio)</option></select></label><label style="${esRUS()?'display:none':''}">Afectación al IGV<select id="pAfe"><option value="10">Gravado (con IGV)</option><option value="20">Exonerado</option><option value="30">Inafecto</option></select></label></div>
   <div id="pAlmBox"><h4 style="margin:14px 0 4px">Almacén y ubicación predeterminados</h4><div class="grid"><label>Almacén<select id="pAlm"></select></label><label>Ubicación (estante, pasillo…)<input id="pUbi" placeholder="Ej. Pasillo 3 · Estante B"></label></div><p class="muted" style="margin:4px 0 0">Las compras y ventas usarán este almacén salvo que elijas otro en la línea del documento.</p></div>
   <h4 style="margin:14px 0 4px">Costo y precio</h4>
   <div class="help" style="margin-bottom:8px">${ig?'<b>Valor de venta</b> = costo + margen (sin IGV). <b>Precio de venta</b> = valor de venta + IGV ('+S.cfg.TASA_EFECTIVA+'%). El margen se calcula siempre sobre el valor de venta, sin IGV.':'<b>Precio de venta</b> = costo + margen (el RUS no discrimina IGV).'} Puedes definir un <b>margen deseado</b> y el sistema propone el precio; luego puedes <b>ajustar el precio</b> (por ejemplo, redondear 9.30 a 10.00) y verás el <b>margen real</b>. Cuando las compras cambien el costo promedio, el margen real se actualiza solo y se avisa si baja del deseado.</div>
@@ -1509,13 +1537,13 @@ function listaProd(){
 }
 function editProd(id){
   const p=S.productos.find(x=>x.ID_PRODUCTO===id);$('#pTit').textContent='Editar producto '+p.CODIGO;
-  $('#pId').value=id;$('#pCod').value=p.CODIGO;$('#pSun').value=p.COD_SUNAT;$('#pNom').value=p.NOMBRE;$('#pMar').value=p.MARCA;$('#pPre2').value=p.PRESENTACION;$('#pCat').value=p.CATEGORIA;$('#pUni').value=p.UNIDAD;$('#pMin').value=p.STOCK_MIN;$('#pLot').value=p.CONTROLA_LOTE;$('#pVen').value=p.CONTROLA_VENCIMIENTO;$('#pEst').value=p.ESTADO;$('#pMan').value=String(p.MANEJA_STOCK!==false);$('#pAfe').value=p.AFECTACION_IGV||'10';
+  $('#pId').value=id;$('#pCod').value=p.CODIGO;$('#pSun').value=p.COD_SUNAT;$('#pNom').value=p.NOMBRE;$('#pMar').value=p.MARCA;$('#pPre2').value=p.PRESENTACION;$('#pCat').value=p.CATEGORIA;$('#pUni').value=p.UNIDAD;$('#pMin').value=p.STOCK_MIN;$('#pLot').value=p.CONTROLA_LOTE;$('#pVen').value=p.CONTROLA_VENCIMIENTO;$('#pEst').value=p.ESTADO;$('#pMan').value=String(p.MANEJA_STOCK!==false);if($('#pImp'))$('#pImp').value=p.POR_IMPORTE?'SI':'NO';$('#pAfe').value=p.AFECTACION_IGV||'10';
   PC=num(p.COSTO_PROMEDIO);pCostoUI();$('#pUcos').value=num(p.ULTIMO_COSTO)>0?fm(p.ULTIMO_COSTO):'—';$('#pAlm').value=p.ALMACEN_DEF||'';$('#pUbi').value=p.UBICACION_DEF||'';$('#pCref').value=p.COSTO_REF||'';$('#pMarg').value=p.MARGEN_OBJ;
   $('#pVal').value=pVal(p).toFixed(2);$('#pPre').value=pFin(p).toFixed(2);pSync();window.scrollTo(0,0);
 }
 async function guardarProd(){
   const stored=(igvOn()&&!pInc())?$('#pVal').value:$('#pPre').value;
-  const r=await api('guardarProducto',{ID_PRODUCTO:$('#pId').value,ALMACEN_DEF:$('#pAlm').value,UBICACION_DEF:$('#pUbi').value,CODIGO:$('#pCod').value,COD_SUNAT:$('#pSun').value,NOMBRE:$('#pNom').value,MARCA:$('#pMar').value,PRESENTACION:$('#pPre2').value,CATEGORIA:$('#pCat').value,UNIDAD:$('#pUni').value,STOCK_MIN:$('#pMin').value,COSTO_REF:$('#pCref').value,MARGEN_OBJ:$('#pMarg').value,PRECIO_VENTA:stored,CONTROLA_LOTE:$('#pLot').value,CONTROLA_VENCIMIENTO:$('#pVen').value,ESTADO:$('#pEst').value,MANEJA_STOCK:$('#pMan').value,AFECTACION_IGV:$('#pAfe').value});
+  const r=await api('guardarProducto',{ID_PRODUCTO:$('#pId').value,ALMACEN_DEF:$('#pAlm').value,UBICACION_DEF:$('#pUbi').value,CODIGO:$('#pCod').value,COD_SUNAT:$('#pSun').value,NOMBRE:$('#pNom').value,MARCA:$('#pMar').value,PRESENTACION:$('#pPre2').value,CATEGORIA:$('#pCat').value,UNIDAD:$('#pUni').value,STOCK_MIN:$('#pMin').value,COSTO_REF:$('#pCref').value,MARGEN_OBJ:$('#pMarg').value,PRECIO_VENTA:stored,CONTROLA_LOTE:$('#pLot').value,CONTROLA_VENCIMIENTO:$('#pVen').value,POR_IMPORTE:$('#pImp')?$('#pImp').value:'NO',ESTADO:$('#pEst').value,MANEJA_STOCK:$('#pMan').value,AFECTACION_IGV:$('#pAfe').value});
   S.productos=r.productos;S.listas=r.listas;paintLists();toast('Producto guardado.');renderProd();
 }
 
@@ -1738,7 +1766,8 @@ function cfgEmp(){
   <label class="g-igv">Los costos de compra ya incluyen IGV<select id="gCI"><option ${c.COSTOS_INCLUYEN_IGV!=='NO'?'selected':''}>SI</option><option ${c.COSTOS_INCLUYEN_IGV==='NO'?'selected':''}>NO</option></select></label>
   <label class="g-rus">Tope mensual de ingresos y compras (RUS)<input type="number" id="gL" value="${esc(c.LIMITE_RUS_MENSUAL)}"></label></div>
   <p class="help" id="gHelp"></p></div>
-  <div class="card"><h3>Inventario</h3><div class="grid"><label>Permitir stock negativo<select id="gS"><option ${c.STOCK_NEGATIVO!=='SI'?'selected':''}>NO</option><option ${c.STOCK_NEGATIVO==='SI'?'selected':''}>SI</option></select></label><label>Alertar vencimientos con (días)<input type="number" id="gA" value="${esc(c.ALERTA_VENC_DIAS)}"></label><label>Días de atención al mes (punto de equilibrio)<input type="number" id="gDM" value="${esc(c.DIAS_ATENCION_MES||30)}"></label></div><button class="pri" onclick="guardarCfg()">Guardar configuración</button></div>`;
+  <div class="card"><h3>Inventario</h3><div class="grid"><label>Permitir stock negativo<select id="gS"><option ${c.STOCK_NEGATIVO!=='SI'?'selected':''}>NO</option><option ${c.STOCK_NEGATIVO==='SI'?'selected':''}>SI</option></select></label><label>Alertar vencimientos con (días)<input type="number" id="gA" value="${esc(c.ALERTA_VENC_DIAS)}"></label><label>Días de atención al mes (punto de equilibrio)<input type="number" id="gDM" value="${esc(c.DIAS_ATENCION_MES||30)}"></label></div><button class="pri" onclick="guardarCfg()">Guardar configuración</button></div>
+  <div class="card"><h3>Venta por peso, medida o importe</h3><div class="help">Para negocios que cobran por importe (por ejemplo «S/ 4 de arroz»): al vender escribes el importe y el sistema calcula la cantidad con el precio actual del producto; también puedes escribir la cantidad y se calcula el importe. Al activarlo, cada producto tiene la casilla «Se vende por importe». Déjalo en NO si tu negocio vende por unidades.</div><label>Activar venta por importe<select id="gImp" onchange="setImporte()"><option value="0" ${c.VENDE_IMPORTE?'':'selected'}>NO</option><option value="1" ${c.VENDE_IMPORTE?'selected':''}>SI</option></select></label></div>`;
   cfgReg();
 }
 function cfgReg(){
