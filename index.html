@@ -1654,7 +1654,7 @@ async function impAplicar(){
 }
 function impPlantilla(){
   const ej=['PR000001','51471500','ALCOHOL MEDICINAL 70°','ALCOHOL','FRASCO 250 ML','ALCOHOLES','UND','5','NO','01','OTROS','','NO','NO','ACTIVO','SI','GRAVADO','PRINCIPAL','A-01','4.50','30'];
-  REP={title:'Plantilla de importación de productos',sub:'Borra la fila de ejemplo y completa una fila por producto. Las columnas siguen el orden de la ficha del producto y la indicación de cada columna está en su título (no la borres ni cambies el nombre antes del paréntesis). Obligatorio: NOMBRE. Costo referencial'+(igvOn()?' sin IGV':'')+'. Margen deseado = % de ganancia sobre el valor de venta'+(igvOn()?' sin IGV':'')+' (precio = costo ÷ (1 − margen)). El precio de venta lo calcula el sistema con el costo y el margen'+(igvOn()?' (+ IGV)':'')+'; COSTO_REF y MARGEN_OBJ pueden quedar vacíos (el costo se actualiza con tus compras). En actualizaciones, lo que dejes vacío no se modifica.',blocks:[B.tb(IMPCOLS.map((h,i)=>({h,v:r=>r[i]})).filter((c,i)=>S.cfg.VENDE_IMPORTE||!/^POR_IMPORTE/.test(IMPCOLS[i])),[ej.filter((x,i)=>S.cfg.VENDE_IMPORTE||!/^POR_IMPORTE/.test(IMPCOLS[i]))])]};
+  REP={title:'Plantilla de importación de productos',sub:'Borra la fila de ejemplo y completa una fila por producto. Las columnas siguen el orden de la ficha del producto y la indicación de cada columna está en su título (no la borres ni cambies el nombre antes del paréntesis). Obligatorio: NOMBRE. Costo referencial'+(igvOn()?' sin IGV':'')+'. Margen deseado = % de ganancia sobre el valor de venta'+(igvOn()?' sin IGV':'')+' (precio = costo ÷ (1 − margen)). El precio de venta lo calcula el sistema con el costo y el margen'+(igvOn()?' (+ IGV)':'')+'; COSTO_REF y MARGEN_OBJ pueden quedar vacíos (el costo se actualiza con tus compras). En actualizaciones, lo que dejes vacío no se modifica.',blocks:[B.tb(IMPCOLS.map((h,i)=>({h,v:r=>r[i]})).filter((c,i)=>S.cfg.VENDE_IMPORTE||!/^POR_IMPORTE/.test(IMPCOLS[i])),[ej])]};
   exportXlsx();
 }
 
@@ -1782,7 +1782,8 @@ async function tBuscar(man){
     if(!j.ok){tAviso(esc(j.mensaje||'No se pudo consultar.'),true,true);return}
     tLlenar(j.datos,j.avisos,j.fuente==='CACHE'?(j.datos.fuente||'cache'):j.datos.fuente);
     const f={CACHE:'caché',OPENRUC:'OpenRUC'}[j.fuente]||j.fuente;
-    tAviso('✔ Datos cargados ('+esc(f)+'). Revísalos antes de guardar.'+(tp==='1'?' El DNI solo trae el nombre: completa la dirección a mano.':'')+(j.avisos&&j.avisos.length?'<br>⚠ '+j.avisos.map(esc).join(' '):''),!!(j.avisos&&j.avisos.some(a=>/Estado|Condición/.test(a))));
+    window.__crudo=j.crudo||null;
+    tAviso('✔ Datos cargados ('+esc(f)+'). Revísalos antes de guardar.'+(tp==='1'?' El DNI solo trae el nombre: completa la dirección a mano.':'')+(j.avisos&&j.avisos.length?'<br>⚠ '+j.avisos.map(esc).join(' '):'')+(j.crudo?'<details style="margin-top:6px"><summary>Ver todo lo que envió la fuente</summary><pre style="white-space:pre-wrap;font-size:11px;max-height:220px;overflow:auto">'+esc(JSON.stringify(j.crudo,null,1))+'</pre></details>':''),!!(j.avisos&&j.avisos.some(a=>/Estado|Condición/.test(a))));
   }catch(e){if(my===TBN)tAviso(esc(e.message||String(e)),true,true)}
 }
 function tSunat(){
