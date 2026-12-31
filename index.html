@@ -1737,7 +1737,8 @@ function renderTerc(){
    <label>Agente de retención<select id="tAgR"><option value="">—</option><option value="true">SÍ</option><option value="false">NO</option></select></label>
    <label>Agente de percepción<select id="tAgP"><option value="">—</option><option value="true">SÍ</option><option value="false">NO</option></select></label>
    <label>Buen contribuyente<select id="tBC"><option value="">—</option><option value="true">SÍ</option><option value="false">NO</option></select></label>
-  </div></details>
+   <label>N° de trabajadores<input id="tTr"></label><label>Comercio exterior<input id="tCE"></label><label>Tipo de contabilidad<input id="tCt"></label><label>Tipo de facturación<input id="tTf"></label>
+  </div><div id="tLoc"></div></details>
   <button class="pri" onclick="guardarTerc()">Guardar</button> <button onclick="renderTerc()">Limpiar</button></div>
   <div class="card"><h3>Listado</h3><div class="scroll"><table class="t"><thead><tr><th>Tipo</th><th>Documento</th><th>Nombre</th><th>Teléfono</th><th>SUNAT</th><th>Estado</th><th></th></tr></thead><tbody>${S.terceros.map(t=>`<tr><td>${t.TIPO}</td><td>${esc(t.TIPO_DOC)} ${esc(t.NRO_DOC)}</td><td>${esc(t.NOMBRE)}${t.NOMBRE_COMERCIAL&&t.NOMBRE_COMERCIAL!==t.NOMBRE?'<br><small class="muted">'+esc(t.NOMBRE_COMERCIAL)+'</small>':''}</td><td>${esc(t.TELEFONO)}</td><td>${esc([t.ESTADO_SUNAT,t.CONDICION_SUNAT].filter(Boolean).join(' / '))}</td><td>${t.ESTADO}</td><td><button onclick="editTerc('${t.ID_TERCERO}')">Editar</button></td></tr>`).join('')}</tbody></table></div></div>`;
 }
@@ -1749,10 +1750,14 @@ async function guardarTerc(){
 
 /* ---- consulta de RUC / DNI ---- */
 const SUNAT_URL='https://e-consultaruc.sunat.gob.pe/cl-ti-itmrconsruc/FrameCriterioBusquedaWeb.jsp';
-const TXTXT=[['NOMBRE_COMERCIAL','tNC'],['ESTADO_SUNAT','tEsS'],['CONDICION_SUNAT','tCon'],['TIPO_CONTRIBUYENTE','tTC'],['UBIGEO','tUbi'],['DEPARTAMENTO','tDep'],['PROVINCIA','tPro'],['DISTRITO','tDis'],['ACTIVIDAD','tAct'],['FECHA_INSCRIPCION','tFi'],['FECHA_INICIO_ACT','tFa'],['FUENTE_DATOS','tFuente']];
+const TXTXT=[['NOMBRE_COMERCIAL','tNC'],['ESTADO_SUNAT','tEsS'],['CONDICION_SUNAT','tCon'],['TIPO_CONTRIBUYENTE','tTC'],['UBIGEO','tUbi'],['DEPARTAMENTO','tDep'],['PROVINCIA','tPro'],['DISTRITO','tDis'],['ACTIVIDAD','tAct'],['FECHA_INSCRIPCION','tFi'],['FECHA_INICIO_ACT','tFa'],['NUM_TRABAJADORES','tTr'],['COMERCIO_EXTERIOR','tCE'],['TIPO_CONTABILIDAD','tCt'],['TIPO_FACTURACION','tTf'],['FUENTE_DATOS','tFuente']];
 const TXBOOL=[['AG_RETENCION','tAgR'],['AG_PERCEPCION','tAgP'],['BUEN_CONTRIBUYENTE','tBC']];
-function tPon(t){TXTXT.forEach(([k,i])=>{$('#'+i).value=t[k]||''});TXBOOL.forEach(([k,i])=>{$('#'+i).value=t[k]===true?'true':t[k]===false?'false':''});$('#tAviso').innerHTML=''}
-function tLee(){const o={};TXTXT.forEach(([k,i])=>{o[k]=$('#'+i).value.trim()});TXBOOL.forEach(([k,i])=>{const v=$('#'+i).value;if(v!=='')o[k]=v==='true'});return o}
+function tLocales(){
+  const L=window.__loc||[];$('#tLoc').innerHTML=L.length?'<p class="muted" style="margin:10px 0 4px"><b>Locales anexos ('+L.length+')</b> · puedes usar uno como dirección</p>'+L.map((x,i)=>`<div style="font-size:13px;padding:3px 0">${esc(x.direccion)} <span class="muted">· ${esc([x.distrito,x.provincia,x.departamento].filter(Boolean).join(' - '))}</span> <button type="button" onclick="tUsaLocal(${i})">Usar como dirección</button></div>`).join(''):'';
+}
+function tUsaLocal(i){const x=(window.__loc||[])[i];if(!x)return;$('#tDir').value=x.direccion;if(x.ubigeo)$('#tUbi').value=x.ubigeo;if(x.departamento)$('#tDep').value=x.departamento;if(x.provincia)$('#tPro').value=x.provincia;if(x.distrito)$('#tDis').value=x.distrito}
+function tPon(t){window.__loc=Array.isArray(t.LOCALES_ANEXOS)?t.LOCALES_ANEXOS:[];tLocales();TXTXT.forEach(([k,i])=>{$('#'+i).value=t[k]||''});TXBOOL.forEach(([k,i])=>{$('#'+i).value=t[k]===true?'true':t[k]===false?'false':''});$('#tAviso').innerHTML=''}
+function tLee(){const o={};TXTXT.forEach(([k,i])=>{o[k]=$('#'+i).value.trim()});TXBOOL.forEach(([k,i])=>{const v=$('#'+i).value;if(v!=='')o[k]=v==='true'});if((window.__loc||[]).length)o.LOCALES_ANEXOS=window.__loc;return o}
 function tAviso(msg,mal,manual){
   $('#tAviso').innerHTML=msg?`<div class="avbox${mal?' mal':''}">${msg}${manual?'<br><button type="button" onclick="tSunat()">Abrir consulta de SUNAT</button><button type="button" onclick="tPegar()">Pegar datos de SUNAT</button>':''}</div>`:'';
 }
@@ -1764,7 +1769,7 @@ function tDocAuto(){
 function tLlenar(d,avisos,fuente){
   if(d.nombre)$('#tNom').value=d.nombre;
   if(d.direccion)$('#tDir').value=d.direccion;
-  const m={NOMBRE_COMERCIAL:d.nombre_comercial,ESTADO_SUNAT:d.estado_sunat,CONDICION_SUNAT:d.condicion_sunat,TIPO_CONTRIBUYENTE:d.tipo_contribuyente,UBIGEO:d.ubigeo,DEPARTAMENTO:d.departamento,PROVINCIA:d.provincia,DISTRITO:d.distrito,ACTIVIDAD:d.actividad,FECHA_INSCRIPCION:d.fecha_inscripcion,FECHA_INICIO_ACT:d.fecha_inicio_act,AG_RETENCION:d.ag_retencion,AG_PERCEPCION:d.ag_percepcion,BUEN_CONTRIBUYENTE:d.buen_contribuyente,FUENTE_DATOS:fuente||d.fuente||''};
+  const m={NOMBRE_COMERCIAL:d.nombre_comercial,ESTADO_SUNAT:d.estado_sunat,CONDICION_SUNAT:d.condicion_sunat,TIPO_CONTRIBUYENTE:d.tipo_contribuyente,UBIGEO:d.ubigeo,DEPARTAMENTO:d.departamento,PROVINCIA:d.provincia,DISTRITO:d.distrito,ACTIVIDAD:d.actividad,FECHA_INSCRIPCION:d.fecha_inscripcion,FECHA_INICIO_ACT:d.fecha_inicio_act,AG_RETENCION:d.ag_retencion,AG_PERCEPCION:d.ag_percepcion,BUEN_CONTRIBUYENTE:d.buen_contribuyente,NUM_TRABAJADORES:d.num_trabajadores,COMERCIO_EXTERIOR:d.comercio_exterior,TIPO_CONTABILIDAD:d.tipo_contabilidad,TIPO_FACTURACION:d.tipo_facturacion,LOCALES_ANEXOS:d.locales||[],FUENTE_DATOS:fuente||d.fuente||''};
   tPon(m);
   if([m.NOMBRE_COMERCIAL,m.ESTADO_SUNAT,m.UBIGEO,m.ACTIVIDAD].some(Boolean))$('#tExtra').open=true;
 }
@@ -1838,7 +1843,7 @@ async function qBuscar(K){
     const j=await FE.call('consultar_doc',{tipo:tp,numero:n});
     if(!j.ok){toast(j.mensaje+' Regístralo en Clientes / Proveedores (ahí puedes usar la consulta manual de SUNAT).',true);return}
     const d=j.datos;
-    S.terceros=await api('guardarTercero',{TIPO:tipo,TIPO_DOC_COD:tp,NRO_DOC:n,NOMBRE:d.nombre,DIRECCION:d.direccion||'',NOMBRE_COMERCIAL:d.nombre_comercial,UBIGEO:d.ubigeo,DEPARTAMENTO:d.departamento,PROVINCIA:d.provincia,DISTRITO:d.distrito,ESTADO_SUNAT:d.estado_sunat,CONDICION_SUNAT:d.condicion_sunat,TIPO_CONTRIBUYENTE:d.tipo_contribuyente,ACTIVIDAD:d.actividad,FECHA_INSCRIPCION:d.fecha_inscripcion,FECHA_INICIO_ACT:d.fecha_inicio_act,AG_RETENCION:d.ag_retencion,AG_PERCEPCION:d.ag_percepcion,BUEN_CONTRIBUYENTE:d.buen_contribuyente,FUENTE_DATOS:d.fuente||j.fuente});
+    S.terceros=await api('guardarTercero',{TIPO:tipo,TIPO_DOC_COD:tp,NRO_DOC:n,NOMBRE:d.nombre,DIRECCION:d.direccion||'',NOMBRE_COMERCIAL:d.nombre_comercial,UBIGEO:d.ubigeo,DEPARTAMENTO:d.departamento,PROVINCIA:d.provincia,DISTRITO:d.distrito,ESTADO_SUNAT:d.estado_sunat,CONDICION_SUNAT:d.condicion_sunat,TIPO_CONTRIBUYENTE:d.tipo_contribuyente,ACTIVIDAD:d.actividad,FECHA_INSCRIPCION:d.fecha_inscripcion,FECHA_INICIO_ACT:d.fecha_inicio_act,AG_RETENCION:d.ag_retencion,AG_PERCEPCION:d.ag_percepcion,BUEN_CONTRIBUYENTE:d.buen_contribuyente,NUM_TRABAJADORES:d.num_trabajadores,COMERCIO_EXTERIOR:d.comercio_exterior,TIPO_CONTABILIDAD:d.tipo_contabilidad,TIPO_FACTURACION:d.tipo_facturacion,LOCALES_ANEXOS:d.locales||[],FUENTE_DATOS:d.fuente||j.fuente});
     x=sel();toast((x?x.NOMBRE+' registrado y seleccionado.':'Registrado.')+(j.avisos&&j.avisos.length?' ⚠ '+j.avisos.join(' '):''),!!(j.avisos&&j.avisos.some(a=>/Estado|Condición/.test(a))));
   }catch(e){toast(e.message||String(e),true)}
 }
