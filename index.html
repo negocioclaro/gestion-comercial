@@ -251,6 +251,12 @@ table.t tbody tr:hover td{background:#f8fffe}
 #bloq h2{margin:0 0 10px;color:var(--red)}
 #licBanner{background:#fff4e0;border-bottom:2px solid var(--amb);padding:8px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:14px}
 #licBanner a{font-weight:700}
+.docrow{display:flex;gap:6px}.docrow input{flex:1;min-width:0}.docrow button{white-space:nowrap}
+.tx{margin:10px 0}.tx summary{cursor:pointer;font-weight:600;color:var(--teal)}.tx .grid{margin-top:8px}
+.avbox{background:#eef6ff;border-left:4px solid #3b82f6;padding:8px 12px;border-radius:4px;font-size:13px;margin:10px 0}
+.avbox.mal{background:#fff4e0;border-left-color:var(--amb)}.avbox button{margin:6px 6px 0 0}
+.ovl{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:99;padding:12px}
+.ovl .bx{background:#fff;border-radius:12px;padding:18px;width:100%;max-width:560px}.ovl textarea{width:100%;min-height:200px}
 </style>
 </head>
 <body>
@@ -881,6 +887,7 @@ function buildDoc(K){
    <div class="grid">
     <label>Fecha<input type="date" id="${p}Fecha"></label>
     <label>${v?'Cliente':'Proveedor'}<select id="${p}Ter"></select></label>
+    <label>Buscar por RUC / DNI<span class="docrow"><input id="${p}QDoc" inputmode="numeric" maxlength="11" placeholder="Escribe el número y Enter" onkeydown="if(event.key==='Enter'){event.preventDefault();qBuscar('${K}')}"><button type="button" onclick="qBuscar('${K}')">🔍</button></span></label>
     ${v?'<label>Vendedor<select id="vVend"></select></label>':''}
     <label style="display:none">¿Con comprobante?<select id="${p}Con" onchange="onTipo('${K}')"><option value="SI">SI</option><option value="NO">NO (nota de pedido)</option></select></label>
     <label class="${p}c">Tipo de comprobante<select id="${p}Tipo" onchange="onTipo('${K}')"></select></label>
@@ -1549,8 +1556,8 @@ async function guardarProd(){
 }
 
 /* ---------- Importación de productos ---------- */
-const IMPCOLS=['CODIGO (opcional · tu código interno; vacío = se genera solo)','COD_SUNAT (opcional · UNSPSC de 8 dígitos)','NOMBRE (obligatorio)','MARCA (opcional)','PRESENTACION (opcional · ej. FRASCO 250 ML)','CATEGORIA (si no existe se crea)','UNIDAD (unidad de venta · UND, KG, LT, CAJA…)','STOCK_MIN (stock mínimo para las alertas)','POR_IMPORTE (SI o NO · se vende por peso o importe)','TIPO_EXISTENCIA (01 mercadería · 02 prod. terminado · 03 materias primas · 04 envases · 05 suministros · 99 otros)','CATALOGO_EXISTENCIA (OTROS = código propio · GS1 · NACIONES UNIDAS)','COD_BARRAS (solo si usas GS1 · 8 a 14 dígitos)','CONTROLA_LOTE (SI o NO)','CONTROLA_VENCIMIENTO (SI o NO)','ESTADO (ACTIVO o INACTIVO)','TIPO (PRODUCTO o SERVICIO)','AFECTACION_IGV (GRAVADO · EXONERADO · INAFECTO)','ICBPER (SI o NO · bolsa plástica)','ALMACEN_DEF (nombre del almacén · debe existir)','UBICACION_DEF (estante, pasillo…)','COSTO_REF (costo referencial sin IGV)','MARGEN_OBJ (margen deseado en % sobre el valor de venta)','PRECIO_VENTA (precio final · vacío = se calcula con costo y margen)'];
-const SYN={ID_PRODUCTO:['ID','ID_PRODUCTO'],CODIGO:['CODIGO','CODIGO_INTERNO','COD_INTERNO','COD'],COD_SUNAT:['COD_SUNAT','CODIGO_SUNAT','UNSPSC','CODIGO_UNSPSC','SUNAT'],NOMBRE:['NOMBRE','PRODUCTO','ARTICULO','DESCRIPCION'],MARCA:['MARCA'],PRESENTACION:['PRESENTACION'],CATEGORIA:['CATEGORIA'],UNIDAD:['UNIDAD','UND','UNIDAD_DE_VENTA'],STOCK_MIN:['STOCK_MIN','STOCK_MINIMO','MINIMO'],COSTO_REF:['COSTO_REF','COSTO_REFERENCIAL','COSTO','COSTO_SIN_IGV'],MARGEN_OBJ:['MARGEN_OBJ','MARGEN_OBJETIVO','MARGEN_DESEADO','MARGEN'],PRECIO_VENTA:['PRECIO_VENTA','PRECIO_DE_VENTA','PRECIO','PRECIO_DE_VENTA_CON_IGV'],CONTROLA_LOTE:['CONTROLA_LOTE','LOTE'],CONTROLA_VENCIMIENTO:['CONTROLA_VENCIMIENTO','VENCIMIENTO'],TIPO:['TIPO','TIPO_DE_ITEM','PRODUCTO_O_SERVICIO'],AFECTACION_IGV:['AFECTACION_IGV','AFECTACION','AFECTACION_AL_IGV'],POR_IMPORTE:['POR_IMPORTE','SE_VENDE_POR_IMPORTE','VENTA_POR_IMPORTE'],ICBPER:['ICBPER','BOLSA_PLASTICA'],TIPO_EXISTENCIA:['TIPO_EXISTENCIA','TIPO_DE_EXISTENCIA'],CATALOGO_EXISTENCIA:['CATALOGO_EXISTENCIA','CATALOGO_DEL_CODIGO','CATALOGO'],COD_BARRAS:['COD_BARRAS','CODIGO_DE_BARRAS','GTIN','EAN'],ALMACEN_DEF:['ALMACEN_DEF','ALMACEN','ALMACEN_PREDETERMINADO'],UBICACION_DEF:['UBICACION_DEF','UBICACION'],ESTADO:['ESTADO']};
+const IMPCOLS=['CODIGO (opcional · tu código interno; vacío = se genera solo)','COD_SUNAT (opcional · UNSPSC de 8 dígitos)','NOMBRE (obligatorio)','MARCA (opcional)','PRESENTACION (opcional · ej. FRASCO 250 ML)','CATEGORIA (si no existe se crea)','UNIDAD (unidad de venta · UND, KG, LT, CAJA…)','STOCK_MIN (stock mínimo para las alertas)','POR_IMPORTE (SI o NO · se vende por peso o importe)','TIPO_EXISTENCIA (01 mercadería · 02 prod. terminado · 03 materias primas · 04 envases · 05 suministros · 99 otros)','CATALOGO_EXISTENCIA (OTROS = código propio · GS1 · NACIONES UNIDAS)','COD_BARRAS (solo si usas GS1 · 8 a 14 dígitos)','CONTROLA_LOTE (SI o NO)','CONTROLA_VENCIMIENTO (SI o NO)','ESTADO (ACTIVO o INACTIVO)','MANEJA_STOCK (SI o NO · NO para servicios que no llevan stock)','AFECTACION_IGV (GRAVADO · EXONERADO · INAFECTO)','ALMACEN_DEF (nombre del almacén · debe existir)','UBICACION_DEF (estante, pasillo…)','COSTO_REF (costo referencial sin IGV)','MARGEN_OBJ (margen deseado en % sobre el valor de venta)'];
+const SYN={ID_PRODUCTO:['ID','ID_PRODUCTO'],CODIGO:['CODIGO','CODIGO_INTERNO','COD_INTERNO','COD'],COD_SUNAT:['COD_SUNAT','CODIGO_SUNAT','UNSPSC','CODIGO_UNSPSC','SUNAT'],NOMBRE:['NOMBRE','PRODUCTO','ARTICULO','DESCRIPCION'],MARCA:['MARCA'],PRESENTACION:['PRESENTACION'],CATEGORIA:['CATEGORIA'],UNIDAD:['UNIDAD','UND','UNIDAD_DE_VENTA'],STOCK_MIN:['STOCK_MIN','STOCK_MINIMO','MINIMO'],COSTO_REF:['COSTO_REF','COSTO_REFERENCIAL','COSTO','COSTO_SIN_IGV'],MARGEN_OBJ:['MARGEN_OBJ','MARGEN_OBJETIVO','MARGEN_DESEADO','MARGEN'],MANEJA_STOCK:['MANEJA_STOCK','MANEJA STOCK','MANEJA_STOCK_SI_NO','LLEVA_STOCK'],PRECIO_VENTA:['PRECIO_VENTA','PRECIO_DE_VENTA','PRECIO','PRECIO_DE_VENTA_CON_IGV'],CONTROLA_LOTE:['CONTROLA_LOTE','LOTE'],CONTROLA_VENCIMIENTO:['CONTROLA_VENCIMIENTO','VENCIMIENTO'],TIPO:['TIPO','TIPO_DE_ITEM','PRODUCTO_O_SERVICIO'],AFECTACION_IGV:['AFECTACION_IGV','AFECTACION','AFECTACION_AL_IGV'],POR_IMPORTE:['POR_IMPORTE','SE_VENDE_POR_IMPORTE','VENTA_POR_IMPORTE'],ICBPER:['ICBPER','BOLSA_PLASTICA'],TIPO_EXISTENCIA:['TIPO_EXISTENCIA','TIPO_DE_EXISTENCIA'],CATALOGO_EXISTENCIA:['CATALOGO_EXISTENCIA','CATALOGO_DEL_CODIGO','CATALOGO'],COD_BARRAS:['COD_BARRAS','CODIGO_DE_BARRAS','GTIN','EAN'],ALMACEN_DEF:['ALMACEN_DEF','ALMACEN','ALMACEN_PREDETERMINADO'],UBICACION_DEF:['UBICACION_DEF','UBICACION'],ESTADO:['ESTADO']};
 const normH=h=>String(h||'').replace(/\(.*?\)/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,'_').replace(/^_|_$/g,'');
 function mapHeader(h){const n=normH(h);for(const k in SYN)if(SYN[k].includes(n))return k;return null}
 function parseDelim(t){
@@ -1646,8 +1653,8 @@ async function impAplicar(){
   else{$('#impOut').innerHTML=impResumen(r,false);toast('No se aplicó: revisa los errores.',true)}
 }
 function impPlantilla(){
-  const ej=['PR000001','51471500','ALCOHOL MEDICINAL 70°','ALCOHOL','FRASCO 250 ML','ALCOHOLES','UND','5','NO','01','OTROS','','NO','NO','ACTIVO','PRODUCTO','GRAVADO','NO','PRINCIPAL','A-01','4.50','30',''];
-  REP={title:'Plantilla de importación de productos',sub:'Borra la fila de ejemplo y completa una fila por producto. Las columnas siguen el orden de la ficha del producto y la indicación de cada columna está en su título (no la borres ni cambies el nombre antes del paréntesis). Obligatorio: NOMBRE. Costo referencial'+(igvOn()?' sin IGV':'')+'. Margen deseado = % de ganancia sobre el valor de venta'+(igvOn()?' sin IGV':'')+' (precio = costo ÷ (1 − margen)). Si dejas PRECIO_VENTA vacío se calcula con costo y margen'+(igvOn()?' + IGV':'')+'. En actualizaciones, lo que dejes vacío no se modifica.',blocks:[B.tb(IMPCOLS.map((h,i)=>({h,v:r=>r[i]})),[ej])]};
+  const ej=['PR000001','51471500','ALCOHOL MEDICINAL 70°','ALCOHOL','FRASCO 250 ML','ALCOHOLES','UND','5','NO','01','OTROS','','NO','NO','ACTIVO','SI','GRAVADO','PRINCIPAL','A-01','4.50','30'];
+  REP={title:'Plantilla de importación de productos',sub:'Borra la fila de ejemplo y completa una fila por producto. Las columnas siguen el orden de la ficha del producto y la indicación de cada columna está en su título (no la borres ni cambies el nombre antes del paréntesis). Obligatorio: NOMBRE. Costo referencial'+(igvOn()?' sin IGV':'')+'. Margen deseado = % de ganancia sobre el valor de venta'+(igvOn()?' sin IGV':'')+' (precio = costo ÷ (1 − margen)). El precio de venta lo calcula el sistema con el costo y el margen'+(igvOn()?' (+ IGV)':'')+'; COSTO_REF y MARGEN_OBJ pueden quedar vacíos (el costo se actualiza con tus compras). En actualizaciones, lo que dejes vacío no se modifica.',blocks:[B.tb(IMPCOLS.map((h,i)=>({h,v:r=>r[i]})).filter((c,i)=>S.cfg.VENDE_IMPORTE||!/^POR_IMPORTE/.test(IMPCOLS[i])),[ej.filter((x,i)=>S.cfg.VENDE_IMPORTE||!/^POR_IMPORTE/.test(IMPCOLS[i]))])]};
   exportXlsx();
 }
 
@@ -1720,13 +1727,119 @@ async function toggleGasto(id){
 
 /* ============ CLIENTES / PROVEEDORES ============ */
 function renderTerc(){
-  $('#v-terc').innerHTML=`<div class="card"><h3 id="tTit">Nuevo cliente / proveedor</h3><input type="hidden" id="tId"><div class="grid"><label>Tipo<select id="tTipo"><option>CLIENTE</option><option>PROVEEDOR</option></select></label><label>Tipo doc.<select id="tDoc">${['1','6','4','7','0','A','B'].map(c=>(S.catalogos.tipos_doc||[]).find(d=>d.codigo===c)).filter(Boolean).map(d=>`<option value="${d.codigo}">${esc(d.nombre)}</option>`).join('')}</select></label><label>N° documento<input id="tNro"></label><label class="w2">Nombre / razón social<input id="tNom"></label><label>Teléfono<input id="tTel"></label><label class="w2">Dirección<input id="tDir"></label><label>Estado<select id="tEst"><option>ACTIVO</option><option>INACTIVO</option></select></label></div><button class="pri" onclick="guardarTerc()">Guardar</button> <button onclick="renderTerc()">Limpiar</button></div>
-  <div class="card"><h3>Listado</h3><div class="scroll"><table class="t"><thead><tr><th>Tipo</th><th>Documento</th><th>Nombre</th><th>Teléfono</th><th>Estado</th><th></th></tr></thead><tbody>${S.terceros.map(t=>`<tr><td>${t.TIPO}</td><td>${esc(t.TIPO_DOC)} ${esc(t.NRO_DOC)}</td><td>${esc(t.NOMBRE)}</td><td>${esc(t.TELEFONO)}</td><td>${t.ESTADO}</td><td><button onclick="editTerc('${t.ID_TERCERO}')">Editar</button></td></tr>`).join('')}</tbody></table></div></div>`;
+  $('#v-terc').innerHTML=`<div class="card"><h3 id="tTit">Nuevo cliente / proveedor</h3><input type="hidden" id="tId"><div class="grid"><label>Tipo<select id="tTipo"><option>CLIENTE</option><option>PROVEEDOR</option></select></label><label>Tipo doc.<select id="tDoc">${['1','6','4','7','0','A','B'].map(c=>(S.catalogos.tipos_doc||[]).find(d=>d.codigo===c)).filter(Boolean).map(d=>`<option value="${d.codigo}">${esc(d.nombre)}</option>`).join('')}</select></label><label>N° documento<span class="docrow"><input id="tNro" inputmode="numeric" maxlength="11" oninput="tDocAuto()"><button type="button" onclick="tBuscar(true)">🔍 Buscar</button></span></label><label class="w2">Nombre / razón social<input id="tNom"></label><label>Teléfono<input id="tTel"></label><label class="w2">Dirección<input id="tDir"></label><label>Estado<select id="tEst"><option>ACTIVO</option><option>INACTIVO</option></select></label></div>
+  <div id="tAviso"></div>
+  <details class="tx" id="tExtra"><summary>Datos de SUNAT (se llenan solos al buscar; puedes corregirlos)</summary><input type="hidden" id="tFuente"><div class="grid">
+   <label>Nombre comercial<input id="tNC"></label><label>Estado del contribuyente<input id="tEsS" placeholder="ACTIVO"></label><label>Condición de domicilio<input id="tCon" placeholder="HABIDO"></label>
+   <label>Tipo de contribuyente<input id="tTC"></label><label>Ubigeo (6 dígitos)<input id="tUbi" maxlength="6"></label><label>Departamento<input id="tDep"></label>
+   <label>Provincia<input id="tPro"></label><label>Distrito<input id="tDis"></label><label class="w2">Actividad económica<input id="tAct"></label>
+   <label>Fecha de inscripción<input id="tFi" placeholder="AAAA-MM-DD"></label><label>Inicio de actividades<input id="tFa" placeholder="AAAA-MM-DD"></label>
+   <label>Agente de retención<select id="tAgR"><option value="">—</option><option value="true">SÍ</option><option value="false">NO</option></select></label>
+   <label>Agente de percepción<select id="tAgP"><option value="">—</option><option value="true">SÍ</option><option value="false">NO</option></select></label>
+   <label>Buen contribuyente<select id="tBC"><option value="">—</option><option value="true">SÍ</option><option value="false">NO</option></select></label>
+  </div></details>
+  <button class="pri" onclick="guardarTerc()">Guardar</button> <button onclick="renderTerc()">Limpiar</button></div>
+  <div class="card"><h3>Listado</h3><div class="scroll"><table class="t"><thead><tr><th>Tipo</th><th>Documento</th><th>Nombre</th><th>Teléfono</th><th>SUNAT</th><th>Estado</th><th></th></tr></thead><tbody>${S.terceros.map(t=>`<tr><td>${t.TIPO}</td><td>${esc(t.TIPO_DOC)} ${esc(t.NRO_DOC)}</td><td>${esc(t.NOMBRE)}${t.NOMBRE_COMERCIAL&&t.NOMBRE_COMERCIAL!==t.NOMBRE?'<br><small class="muted">'+esc(t.NOMBRE_COMERCIAL)+'</small>':''}</td><td>${esc(t.TELEFONO)}</td><td>${esc([t.ESTADO_SUNAT,t.CONDICION_SUNAT].filter(Boolean).join(' / '))}</td><td>${t.ESTADO}</td><td><button onclick="editTerc('${t.ID_TERCERO}')">Editar</button></td></tr>`).join('')}</tbody></table></div></div>`;
 }
-function editTerc(id){const t=S.terceros.find(x=>x.ID_TERCERO===id);$('#tTit').textContent='Editar '+t.NOMBRE;$('#tId').value=id;$('#tTipo').value=t.TIPO;$('#tDoc').value=t.TIPO_DOC_COD;$('#tNro').value=t.NRO_DOC;$('#tNom').value=t.NOMBRE;$('#tTel').value=t.TELEFONO;$('#tDir').value=t.DIRECCION;$('#tEst').value=t.ESTADO;window.scrollTo(0,0)}
+function editTerc(id){const t=S.terceros.find(x=>x.ID_TERCERO===id);$('#tTit').textContent='Editar '+t.NOMBRE;$('#tId').value=id;$('#tTipo').value=t.TIPO;$('#tDoc').value=t.TIPO_DOC_COD;$('#tNro').value=t.NRO_DOC;$('#tNom').value=t.NOMBRE;$('#tTel').value=t.TELEFONO;$('#tDir').value=t.DIRECCION;$('#tEst').value=t.ESTADO;tPon(t);window.scrollTo(0,0)}
 async function guardarTerc(){
-  S.terceros=await api('guardarTercero',{ID_TERCERO:$('#tId').value,TIPO:$('#tTipo').value,TIPO_DOC_COD:$('#tDoc').value,NRO_DOC:$('#tNro').value,NOMBRE:$('#tNom').value,TELEFONO:$('#tTel').value,DIRECCION:$('#tDir').value,ESTADO:$('#tEst').value});
+  S.terceros=await api('guardarTercero',{ID_TERCERO:$('#tId').value,TIPO:$('#tTipo').value,TIPO_DOC_COD:$('#tDoc').value,NRO_DOC:$('#tNro').value,NOMBRE:$('#tNom').value,TELEFONO:$('#tTel').value,DIRECCION:$('#tDir').value,ESTADO:$('#tEst').value,...tLee()});
   toast('Guardado.');initDoc('V');initDoc('C');renderTerc();
+}
+
+/* ---- consulta de RUC / DNI ---- */
+const SUNAT_URL='https://e-consultaruc.sunat.gob.pe/cl-ti-itmrconsruc/FrameCriterioBusquedaWeb.jsp';
+const TXTXT=[['NOMBRE_COMERCIAL','tNC'],['ESTADO_SUNAT','tEsS'],['CONDICION_SUNAT','tCon'],['TIPO_CONTRIBUYENTE','tTC'],['UBIGEO','tUbi'],['DEPARTAMENTO','tDep'],['PROVINCIA','tPro'],['DISTRITO','tDis'],['ACTIVIDAD','tAct'],['FECHA_INSCRIPCION','tFi'],['FECHA_INICIO_ACT','tFa'],['FUENTE_DATOS','tFuente']];
+const TXBOOL=[['AG_RETENCION','tAgR'],['AG_PERCEPCION','tAgP'],['BUEN_CONTRIBUYENTE','tBC']];
+function tPon(t){TXTXT.forEach(([k,i])=>{$('#'+i).value=t[k]||''});TXBOOL.forEach(([k,i])=>{$('#'+i).value=t[k]===true?'true':t[k]===false?'false':''});$('#tAviso').innerHTML=''}
+function tLee(){const o={};TXTXT.forEach(([k,i])=>{o[k]=$('#'+i).value.trim()});TXBOOL.forEach(([k,i])=>{const v=$('#'+i).value;if(v!=='')o[k]=v==='true'});return o}
+function tAviso(msg,mal,manual){
+  $('#tAviso').innerHTML=msg?`<div class="avbox${mal?' mal':''}">${msg}${manual?'<br><button type="button" onclick="tSunat()">Abrir consulta de SUNAT</button><button type="button" onclick="tPegar()">Pegar datos de SUNAT</button>':''}</div>`:'';
+}
+function tDocAuto(){
+  const n=$('#tNro').value.trim();
+  if(/^\d{11}$/.test(n)&&/^(10|15|16|17|20)/.test(n))$('#tDoc').value='6';else if(/^\d{8}$/.test(n)&&$('#tDoc').value!=='6')$('#tDoc').value='1';else if(!/^\d{8}$|^\d{11}$/.test(n))return;
+  if(!$('#tId').value)tBuscar(false);
+}
+function tLlenar(d,avisos,fuente){
+  if(d.nombre)$('#tNom').value=d.nombre;
+  if(d.direccion)$('#tDir').value=d.direccion;
+  const m={NOMBRE_COMERCIAL:d.nombre_comercial,ESTADO_SUNAT:d.estado_sunat,CONDICION_SUNAT:d.condicion_sunat,TIPO_CONTRIBUYENTE:d.tipo_contribuyente,UBIGEO:d.ubigeo,DEPARTAMENTO:d.departamento,PROVINCIA:d.provincia,DISTRITO:d.distrito,ACTIVIDAD:d.actividad,FECHA_INSCRIPCION:d.fecha_inscripcion,FECHA_INICIO_ACT:d.fecha_inicio_act,AG_RETENCION:d.ag_retencion,AG_PERCEPCION:d.ag_percepcion,BUEN_CONTRIBUYENTE:d.buen_contribuyente,FUENTE_DATOS:fuente||d.fuente||''};
+  tPon(m);
+  if([m.NOMBRE_COMERCIAL,m.ESTADO_SUNAT,m.UBIGEO,m.ACTIVIDAD].some(Boolean))$('#tExtra').open=true;
+}
+let TBN=0;
+async function tBuscar(man){
+  const tp=$('#tDoc').value,n=$('#tNro').value.trim();
+  if(!['1','6'].includes(tp)){if(man)toast('La búsqueda automática es solo para DNI o RUC.',true);return}
+  if(tp==='6'&&!/^\d{11}$/.test(n)||tp==='1'&&!/^\d{8}$/.test(n)){if(man)toast(tp==='6'?'El RUC tiene 11 dígitos.':'El DNI tiene 8 dígitos.',true);return}
+  const ex=S.terceros.find(x=>x.NRO_DOC===n&&x.TIPO===$('#tTipo').value&&x.ID_TERCERO!==$('#tId').value);
+  if(ex){toast('Ya está registrado: '+ex.NOMBRE+'. Se cargó para editar.');editTerc(ex.ID_TERCERO);return}
+  const my=++TBN;tAviso('Consultando…');
+  try{
+    const j=await FE.call('consultar_doc',{tipo:tp,numero:n});
+    if(my!==TBN)return;
+    if(!j.ok){tAviso(esc(j.mensaje||'No se pudo consultar.'),true,true);return}
+    tLlenar(j.datos,j.avisos,j.fuente==='CACHE'?(j.datos.fuente||'cache'):j.datos.fuente);
+    const f={CACHE:'caché',OPENRUC:'OpenRUC'}[j.fuente]||j.fuente;
+    tAviso('✔ Datos cargados ('+esc(f)+'). Revísalos antes de guardar.'+(tp==='1'?' El DNI solo trae el nombre: completa la dirección a mano.':'')+(j.avisos&&j.avisos.length?'<br>⚠ '+j.avisos.map(esc).join(' '):''),!!(j.avisos&&j.avisos.some(a=>/Estado|Condición/.test(a))));
+  }catch(e){if(my===TBN)tAviso(esc(e.message||String(e)),true,true)}
+}
+function tSunat(){
+  const n=$('#tNro').value.trim();try{navigator.clipboard.writeText(n)}catch(e){}
+  window.open(SUNAT_URL,'_blank','noopener');toast(n?'Número copiado. Pégalo en la página de SUNAT, busca y luego usa «Pegar datos de SUNAT».':'Se abrió la consulta de SUNAT.');
+}
+const sinTilde=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function parseSunat(txt){
+  const L=String(txt||'').split(/\r?\n/).map(x=>x.replace(/\t+/g,' ').trim()).filter(Boolean),N=L.map(sinTilde);
+  const val=(...labs)=>{for(const lab of labs){const l=sinTilde(lab).toLowerCase();for(let i=0;i<L.length;i++){
+    if(N[i].toLowerCase().startsWith(l)){let v=L[i].slice(lab.length).replace(/^\s*:?\s*/,'');if(!v&&L[i+1])v=L[i+1];return v}}}return ''};
+  const lim=x=>(x==='-'||x==='--')?'':x;
+  const o={};
+  const r=val('Número de RUC','Numero de RUC');const m=r.match(/^(\d{11})\s*-\s*(.+)$/);
+  if(m){o.ruc=m[1];o.nombre=m[2].trim()}
+  const dn=val('Apellidos y Nombres','Nombre o Razón Social','Nombre o Razon Social');if(dn&&!o.nombre)o.nombre=dn;
+  o.tipo_contribuyente=lim(val('Tipo Contribuyente'));o.nombre_comercial=lim(val('Nombre Comercial'));
+  const iso=x=>{const q=String(x).match(/(\d{2})\/(\d{2})\/(\d{4})/);return q?q[3]+'-'+q[2]+'-'+q[1]:''};
+  o.fecha_inscripcion=iso(val('Fecha de Inscripción','Fecha de Inscripcion'));o.fecha_inicio_act=iso(val('Fecha de Inicio de Actividades'));
+  o.estado_sunat=lim(val('Estado del Contribuyente'));o.condicion_sunat=lim(val('Condición del Contribuyente','Condicion del Contribuyente'));
+  let dom=lim(val('Domicilio Fiscal'));
+  if(dom){const p=dom.split(/\s+-\s+/);if(p.length>=3){o.distrito=p[p.length-1].trim();o.provincia=p[p.length-2].trim();
+    const ult=p[p.length-3].trim().split(/\s+/);o.departamento=ult[ult.length-1];p[p.length-3]=ult.slice(0,-1).join(' ');dom=p.slice(0,-2).join(' - ').trim()}
+    o.direccion=dom.replace(/\s+/g,' ')}
+  const ai=N.findIndex(x=>/^actividad\(es\) economica\(s\)/i.test(x)||/^actividad economica/i.test(x));
+  if(ai>=0){const ac=[];let first=L[ai].replace(/^[^:]*:?\s*/,'');if(first)ac.push(first);for(let i=ai+1;i<L.length&&ac.length<4;i++){if(/^(Comprobantes|Sistema de Emision|Afiliado|Padrones|Emisor|Actividad Comercio|Fecha de|Condicion|Estado)/i.test(N[i]))break;ac.push(L[i])}
+    o.actividad=ac.join(' | ')}
+  return o;
+}
+function tPegar(){
+  const d=document.createElement('div');d.className='ovl';
+  d.innerHTML='<div class="bx"><h3>Pegar datos de SUNAT</h3><p class="muted">En la página de SUNAT busca el documento, selecciona todo el resultado (Ctrl+A), cópialo (Ctrl+C) y pégalo aquí.</p><textarea id="tPeg" placeholder="Pega aquí…"></textarea><div style="margin-top:10px"><button class="pri" id="tPegOk">Leer datos</button> <button id="tPegNo">Cancelar</button></div></div>';
+  document.body.appendChild(d);$('#tPeg').focus();
+  $('#tPegNo').onclick=()=>d.remove();
+  $('#tPegOk').onclick=()=>{
+    const o=parseSunat($('#tPeg').value);
+    if(!o.nombre&&!o.direccion&&!o.estado_sunat){toast('No pude reconocer datos en el texto pegado. Revisa que copiaste el resultado completo.',true);return}
+    const n=$('#tNro').value.trim();if(o.ruc&&n&&o.ruc!==n&&!confirm('El texto pegado es del RUC '+o.ruc+' y escribiste '+n+'. ¿Continuar?'))return;
+    if(o.ruc&&!n){$('#tNro').value=o.ruc;$('#tDoc').value='6'}
+    tLlenar(o,[],'SUNAT (pegado)');d.remove();tAviso('✔ Datos leídos del texto pegado. Revisa los campos antes de guardar; lo que no se reconoció queda en blanco.');
+  };
+}
+/* búsqueda rápida por documento en Vender / Comprar */
+async function qBuscar(K){
+  const v=K==='V',p=v?'v':'c',n=$('#'+p+'QDoc').value.trim(),tp=/^\d{11}$/.test(n)?'6':/^\d{8}$/.test(n)?'1':'';
+  if(!tp){toast('Escribe un RUC (11 dígitos) o un DNI (8 dígitos).',true);return}
+  const tipo=v?'CLIENTE':'PROVEEDOR',sel=()=>{const x=S.terceros.find(t=>t.NRO_DOC===n&&t.TIPO===tipo);if(x){
+    $('#'+p+'Ter').innerHTML=dnom(tipo).map(t=>`<option value="${t.ID_TERCERO}">${esc(t.NOMBRE)}${t.NRO_DOC?' · '+esc(t.NRO_DOC):''}</option>`).join('');$('#'+p+'Ter').value=x.ID_TERCERO;$('#'+p+'QDoc').value='';return x}return null};
+  let x=sel();if(x){toast('Seleccionado: '+x.NOMBRE);return}
+  try{
+    toast('Consultando…');
+    const j=await FE.call('consultar_doc',{tipo:tp,numero:n});
+    if(!j.ok){toast(j.mensaje+' Regístralo en Clientes / Proveedores (ahí puedes usar la consulta manual de SUNAT).',true);return}
+    const d=j.datos;
+    S.terceros=await api('guardarTercero',{TIPO:tipo,TIPO_DOC_COD:tp,NRO_DOC:n,NOMBRE:d.nombre,DIRECCION:d.direccion||'',NOMBRE_COMERCIAL:d.nombre_comercial,UBIGEO:d.ubigeo,DEPARTAMENTO:d.departamento,PROVINCIA:d.provincia,DISTRITO:d.distrito,ESTADO_SUNAT:d.estado_sunat,CONDICION_SUNAT:d.condicion_sunat,TIPO_CONTRIBUYENTE:d.tipo_contribuyente,ACTIVIDAD:d.actividad,FECHA_INSCRIPCION:d.fecha_inscripcion,FECHA_INICIO_ACT:d.fecha_inicio_act,AG_RETENCION:d.ag_retencion,AG_PERCEPCION:d.ag_percepcion,BUEN_CONTRIBUYENTE:d.buen_contribuyente,FUENTE_DATOS:d.fuente||j.fuente});
+    x=sel();toast((x?x.NOMBRE+' registrado y seleccionado.':'Registrado.')+(j.avisos&&j.avisos.length?' ⚠ '+j.avisos.join(' '):''),!!(j.avisos&&j.avisos.some(a=>/Estado|Condición/.test(a))));
+  }catch(e){toast(e.message||String(e),true)}
 }
 
 /* ============ CONFIGURACIÓN ============ */
@@ -2130,8 +2243,8 @@ async function repCatalogo(){
   const SN=v=>v?'SI':'NO';
   const cols=[{h:'Código interno',v:r=>r.p.CODIGO},{h:'Código SUNAT',v:r=>r.p.COD_SUNAT},{h:'Nombre',v:r=>r.p.NOMBRE},{h:'Marca',v:r=>r.p.MARCA},{h:'Presentación',v:r=>r.p.PRESENTACION},{h:'Categoría',v:r=>r.p.CATEGORIA},{h:'Unidad',v:r=>r.p.UNIDAD},{h:'Stock mín.',t:'q',v:r=>r.p.STOCK_MIN},
    {h:'Se vende por importe',v:r=>SN(r.p.POR_IMPORTE)},{h:'Tipo de existencia',v:r=>r.p.TIPO_EXISTENCIA||'01'},{h:'Catálogo del código',v:r=>({'9':'OTROS','3':'GS1','1':'NACIONES UNIDAS'})[r.p.CATALOGO_EXISTENCIA||'9']},{h:'Código de barras',v:r=>r.p.COD_BARRAS||''},
-   {h:'Controla lote',v:r=>r.p.CONTROLA_LOTE},{h:'Controla vencimiento',v:r=>r.p.CONTROLA_VENCIMIENTO},{h:'Estado',v:r=>r.p.ESTADO},{h:'Tipo',v:r=>r.p.MANEJA_STOCK===false?'SERVICIO':'PRODUCTO'},
-   {h:'Afectación IGV',v:r=>({'10':'GRAVADO','20':'EXONERADO','30':'INAFECTO'})[r.p.AFECTACION_IGV]||r.p.AFECTACION_IGV},{h:'ICBPER',v:r=>SN(r.p.AFECTO_ICBPER)},
+   {h:'Controla lote',v:r=>r.p.CONTROLA_LOTE},{h:'Controla vencimiento',v:r=>r.p.CONTROLA_VENCIMIENTO},{h:'Estado',v:r=>r.p.ESTADO},{h:'¿Maneja stock?',v:r=>SN(r.p.MANEJA_STOCK)},
+   {h:'Afectación IGV',v:r=>({'10':'GRAVADO','20':'EXONERADO','30':'INAFECTO'})[r.p.AFECTACION_IGV]||r.p.AFECTACION_IGV},
    {h:'Almacén predeterminado',v:r=>r.p.ALMACEN_DEF?almNom(r.p.ALMACEN_DEF):''},{h:'Ubicación',v:r=>r.p.UBICACION_DEF||''},
    {h:'Costo ref.'+(ig?' (sin IGV)':''),t:'m',v:r=>r.p.COSTO_REF||''},{h:'Margen deseado (% sobre el valor de venta)',t:'x',v:r=>r.m.obj===null?'':r.m.obj}];
   if(ig)cols.push({h:'Valor de venta (sin IGV)',t:'m',v:r=>r.m.val},{h:'IGV',t:'m',v:r=>r.m.fin-r.m.val},{h:'Precio de venta (con IGV)',t:'m',v:r=>r.m.fin});else cols.push({h:'Precio de venta',t:'m',v:r=>r.m.val});
